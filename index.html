@@ -309,7 +309,61 @@ function locandina(e){
   const img=locandine[e.id]?.img, buona=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img||''), d=dati(e.f);
   const src=buona?img:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster:'', ora=e.ora?`<div class="ora">ORE ${esc(e.ora)}</div>`:'';
   return `<div class="poster" data-go="calendario" role="button" tabindex="0" title="Apri il calendario">${src?`<img src="${src}" alt="Locandina di ${esc(e.f.titolo)}">${ora}`:`<div class="film-strip"></div>${PIG}<div style="letter-spacing:6px;font-weight:700">PORCO MONDO PRESENTA</div><h2>${esc(e.f.titolo)}</h2><div>${esc(e.f.stato)} · ${e.f.anno}</div>${ora}<div class="film-strip"></div>`}</div>
-  <div class="card"><b>${esc(dataIt({data:e.data}))}</b>${e.luogo?' · '+esc(e.luogo):''}${promemoria(e)}<button data-go="film" data-id="${e.film}" title="Trama, regia e cast">Trama e cast</button></div>`;
+  <div class="card"><b>${esc(dataIt({data:e.data}))}</b>${e.luogo?' · '+esc(e.luogo):''}${promemoria(e)}<button data-go="film" data-id="${e.film}" title="Trama, regia e cast">Trama e cast</button><button data-act="manifesto" data-id="${e.id}" title="Immagine da mandare su WhatsApp">Crea il manifesto</button></div>`;
+}
+/* manifesto da condividere: impaginazione fissa, cambiano film, data, ora e luogo */
+let manifestoFile=null, manifestoUrl='', manifestoTesto='';
+const carica=src=>new Promise(ok=>{if(!src)return ok(null);const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
+async function disegnaManifesto(e){
+  const f=e.f, up=locandine[e.id]?.img;
+  if(!up&&chiaveT()&&schedeFilm[f.id]?.t!==f.titolo)await cerca(f);
+  const d=dati(f);
+  /* "?m" evita che il browser riusi la copia scaricata senza permesso di disegnarla */
+  const src=/^data:image\/jpeg;base64,/.test(up||'')?up:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster+'?m':'';
+  try{await Promise.all([document.fonts.load('80px Anton'),document.fonts.load('700 30px "DM Sans"')])}catch(x){}
+  const [logo,img]=await Promise.all([carica(LOGO.match(/src="([^"]+)"/)[1]),carica(src)]);
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=1080;c.height=1350;
+  g.fillStyle='#BF2F1B';g.fillRect(0,0,1080,1350);
+  for(let x=0;x<1080;x+=120){const t=g.createLinearGradient(x,0,x+120,0);t.addColorStop(0,'#0006');t.addColorStop(.5,'#0000');t.addColorStop(1,'#0006');g.fillStyle=t;g.fillRect(x,0,120,1350)}
+  g.strokeStyle='#FFF1D6';g.lineWidth=6;g.strokeRect(24,24,1032,1302);
+  g.textAlign='center';g.textBaseline='middle';
+  const scrivi=(t,y,px,col,font='Anton,Impact,sans-serif',max=960)=>{do g.font=(font[0]==='"'?'700 ':'')+px+'px '+font;while(g.measureText(t).width>max&&--px>18);g.fillStyle=col;g.fillText(t,540,y,max)};
+  if(logo){const k=Math.min(620/logo.width,230/logo.height);g.drawImage(logo,540-logo.width*k/2,45+(230-logo.height*k)/2,logo.width*k,logo.height*k)}else scrivi('PORCO MONDO',160,110,'#FFF1D6');
+  scrivi('PRESENTA',300,34,'#F2B632');
+  const box={w:400,h:560,y:335};
+  if(img){const k=Math.min(box.w/img.width,box.h/img.height),w=img.width*k,h=img.height*k,x=540-w/2,y=box.y+(box.h-h)/2;g.fillStyle='#FFF1D6';g.fillRect(x-10,y-10,w+20,h+20);g.drawImage(img,x,y,w,h)}
+  else{g.fillStyle='#1B1F3B';g.fillRect(340,box.y,box.w,box.h);scrivi('AL CINEFORUM',box.y+box.h/2,56,'#FFF1D6','Anton,Impact,sans-serif',360)}
+  /* titolo su una o due righe */
+  const parole=f.titolo.toUpperCase().split(' ');let righe=[parole.join(' ')];
+  g.font='80px Anton,Impact,sans-serif';
+  if(g.measureText(righe[0]).width>960&&parole.length>1){let best;for(let i=1;i<parole.length;i++){const a=parole.slice(0,i).join(' '),b=parole.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(b).width);if(!best||m<best.m)best={m,r:[a,b]}}righe=best.r}
+  righe.forEach((r,i)=>scrivi(r,righe.length>1?945+i*76:980,righe.length>1?68:84,'#FFF1D6'));
+  const regia=f.regia||d?.regia;
+  scrivi([f.stato,f.anno||'',regia?'regia di '+regia:''].filter(Boolean).join(' · '),1067,30,'#FFF1D6','"DM Sans",sans-serif');
+  g.fillStyle='#F2B632';g.fillRect(70,1105,940,160);
+  g.fillStyle='#BF2F1B';for(const x of [70,1010]){g.beginPath();g.arc(x,1185,26,0,7);g.fill()}
+  const giorno=quando(e).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
+  const dove=[e.ora?'ORE '+e.ora:'',(e.luogo||'').toUpperCase()].filter(Boolean).join('  ·  ');
+  scrivi(giorno,dove?1158:1187,62,'#1B1F3B','Anton,Impact,sans-serif',860);
+  if(dove)scrivi(dove,1224,42,'#1B1F3B','Anton,Impact,sans-serif',860);
+  scrivi('Vieni a vederlo con noi!',1298,34,'#FFF1D6','"DM Sans",sans-serif');
+  return c;
+}
+async function manifesto(id){
+  const e=eventi().find(x=>x.id===id);if(!e)return;
+  const o=$('#over');delete o.dataset.dvd;
+  const mostra=h=>{o.innerHTML=`<div style="max-width:420px;width:100%">${h}<p><button data-act="chiudiover" title="Torna indietro">‹ Indietro</button></p></div>`};
+  mostra('<h2>Preparo il manifesto…</h2>');o.classList.add('show');
+  try{
+    const c=await disegnaManifesto(e), blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9));
+    manifestoFile=new File([blob],'porco-mondo.jpg',{type:'image/jpeg'});
+    if(manifestoUrl)URL.revokeObjectURL(manifestoUrl);manifestoUrl=URL.createObjectURL(blob);
+    manifestoTesto='Porco Mondo presenta "'+e.f.titolo+'": '+dataIt(e)+(e.luogo?', '+e.luogo:'')+'. Vi aspettiamo!';
+    const condivisibile=navigator.canShare?.({files:[manifestoFile]});
+    mostra(`<img src="${manifestoUrl}" alt="Manifesto di ${esc(e.f.titolo)}" title="Il manifesto pronto" style="max-width:100%;max-height:65vh;border-radius:6px">
+    <p class="row" style="justify-content:center">${condivisibile?'<button data-act="mandaman" title="Scegli WhatsApp e il gruppo">📣 Condividi</button>':''}<a class="wa" href="${manifestoUrl}" download="porco-mondo.jpg" title="Salva l'immagine">Scarica immagine</a></p>
+    <p>${condivisibile?'Tocca Condividi e scegli WhatsApp.':'Scarica l\'immagine e allegala nella chat di WhatsApp.'}</p>`);
+  }catch(x){mostra('<h2>Non sono riuscito a creare il manifesto</h2><p>Riprova tra poco.</p>')}
 }
 /* riduce l'immagine prima di salvarla, per stare nei limiti del database */
 function riduci(file){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,700/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);let q=.82,u=c.toDataURL('image/jpeg',q);while(u.length>400000&&q>.3)u=c.toDataURL('image/jpeg',q-=.1);URL.revokeObjectURL(i.src);ok(u)};i.onerror=no;i.src=URL.createObjectURL(file)})}
@@ -326,6 +380,7 @@ function evento(e,passato){
   return `<div class="card"><span class="tag">${esc(dataIt(e))}</span>${e.luogo?`<span class="tag">${esc(e.luogo)}</span>`:''}
   <h3><span data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</span> (${f.anno})</h3><div>${esc(f.stato)} · ${esc(f.regia)}${m?` · media ★ ${m.m.toFixed(1)} (${m.n})`:''}</div>
   ${passato?'':promemoria(e)}
+  <p><button data-act="manifesto" data-id="${e.id}" title="${passato?'Il ricordo della serata':'Immagine da mandare su WhatsApp'}">${passato?'Manifesto ricordo':'Crea il manifesto'}</button></p>
   ${passato?`<div class="row stars" style="margin-top:8px">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="voto" data-id="${f.id}" data-n="${n}" class="${v===n?'on':''}" title="Dai ${n} su 10 (ritocca per togliere)">${n}</button>`).join('')}</div>
   <textarea id="c-${f.id}" maxlength="600" placeholder="Il tuo commento" title="Lo leggono tutti">${esc(io().commenti?.[f.id]||'')}</textarea><button data-act="comm" data-id="${f.id}" title="Pubblica il commento">Salva commento</button>
   ${altri.map(([,x])=>`<p><b>${esc(x.nome)}</b> ${x.voti?.[f.id]?'★ '+x.voti[f.id]:''} ${esc(x.commenti?.[f.id]||'')}</p>`).join('')}`:''}
@@ -549,6 +604,8 @@ const A={
   comm:d=>{const k='c-'+d.id,t=$('#'+k).value.trim();delete dirty[k];mine({commenti:{[d.id]:t||null}})},
   apri:d=>{const f=byId[d.id],o=$('#over');o.innerHTML=`<div style="max-width:420px;width:100%"><div style="background:${col(f)};border-radius:6px 14px 14px 6px;border-left:14px solid #0006;padding:22px 16px"><div class="meta">${esc(f.stato)} · ${f.anno}</div><h2 style="font-size:40px">${esc(f.titolo)}</h2><p>di ${esc(f.regia)}</p>${f.dove?`<p class="meta">Dove: ${esc(f.dove)}</p>`:''}</div>
     <p class="row" style="justify-content:center"><button data-act="chiudiover" title="Rimetti il DVD a posto">‹ Indietro</button><button data-act="visto" data-id="${f.id}" title="Segna se l'hai visto per conto tuo">${visto(f)?'✓ Visto da me':'L\'ho visto'}</button><button data-go="film" data-id="${f.id}" title="Voti, commenti e note">Scheda</button></p><div class="card scheda">${info(f)}${fonte()}</div>${gestione(f)}</div>`;o.dataset.dvd=f.id;o.classList.add('show')},
+  manifesto:d=>manifesto(d.id),
+  mandaman:()=>{navigator.share({files:[manifestoFile],text:manifestoTesto}).catch(()=>{})},
   chiudiover:()=>{delete $('#over').dataset.dvd;$('#over').classList.remove('show');if(view[0]==='videoteca')$('#res').innerHTML=scaffale()},
   ord:d=>{filt.ord=d.n;render()},
   programma:d=>{prog=d.id;go('calendario')},

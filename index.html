@@ -213,10 +213,7 @@ const invitoSond=p=>{
   return {testo:`Cineforum Porco Mondo · ${p.titolo}\n${p.opz.join(' vs ')}\nVota qui:`,link};
 };
 const sondaggi=()=>Object.entries(comune.sondaggi||{}).map(([id,p])=>({id,...p,opz:Object.values(p.opzioni||{}).filter(s=>s in DATA.countries).sort(az)})).sort((a,b)=>b.creato-a.creato);
-/* ognuno può votare più paesi (i primi voti erano un testo solo) */
-const scelte=v=>Array.isArray(v)?v:v?[v]:[];
-const schede=pid=>Object.values(membri).flatMap(m=>scelte(m.schede?.[pid]).map(s=>[m.nome,s]));
-const mieiVoti=p=>scelte(io().schede?.[p.id]).filter(s=>p.opz.includes(s));
+const schede=pid=>Object.values(membri).map(m=>[m.nome,m.schede?.[pid]]).filter(x=>x[1]);
 const COL={'Europa':'#1f4e8c','Asia':'#a3241c','Africa':'#b36b00','Americhe':'#1d6b4a','Oceania':'#0f7490'};
 const col=f=>COL[f.area]||'#5b3a78';
 
@@ -320,10 +317,10 @@ function evento(e,passato){
 const V={
 home(){
   const p=futuri()[0], k=[...paesi(insieme)].filter(s=>ufficiali.includes(s)).length;
-  const aperti=sondaggi().filter(s=>s.aperto), daVotare=aperti.filter(s=>!mieiVoti(s).length).length;
+  const aperti=sondaggi().filter(s=>s.aperto), daVotare=aperti.filter(s=>!io().schede?.[s.id]).length;
   return `${LOGO}
   <p style="text-align:center">Ciao <b>${esc(me.nome)}</b> · il cineforum ha toccato <b>${k}</b> paesi su ${ufficiali.length}</p>
-  ${aperti.map(s=>{const mio=mieiVoti(s).join(', ');return `<div class="gara" data-go="sondaggi" role="button" tabindex="0" title="Vai al sondaggio"><small>SONDAGGIO IN CORSO</small><h2>${esc(s.titolo)}</h2><div class="sfidanti">${s.opz.map(o=>`<span>${bandiera(o)}<b>${esc(o)}</b></span>`).join('')}</div><em>${mio?'Hai votato '+esc(mio)+' ✓':'Vota adesso ›'}</em></div>`}).join('')}
+  ${aperti.map(s=>{const mio=io().schede?.[s.id];return `<div class="gara" data-go="sondaggi" role="button" tabindex="0" title="Vai al sondaggio"><small>SONDAGGIO IN CORSO</small><h2>${esc(s.titolo)}</h2><div class="sfidanti">${s.opz.map(o=>`<span>${bandiera(o)}<b>${esc(o)}</b></span>`).join('')}</div><em>${mio?'Hai votato '+esc(mio)+' ✓':'Vota adesso ›'}</em></div>`}).join('')}
   ${p?locandina(p):''}
   ${boxInstalla()}
   <button class="big" data-go="calendario" title="Prossimi appuntamenti e film visti insieme">Calendario<small>${futuri().length} in programma · ${passati().length} visti insieme</small></button>
@@ -390,9 +387,9 @@ sondaggi(){
   return head('Sondaggi')+(su?nuovo:'')+(l.map(p=>{
     const sc=schede(p.id), n=s=>sc.filter(x=>x[1]===s), max=Math.max(0,...p.opz.map(s=>n(s).length));
     const vinta=s=>!p.aperto&&max&&n(s).length===max;
-    return `<div class="card"><span class="tag">${p.aperto?'Aperto':'Chiuso'}</span><h3>${esc(p.titolo)}</h3>${p.aperto?'<p class="meta" style="text-align:center">Puoi votare più di un paese. Tocca di nuovo per togliere il voto.</p>':''}<div class="scelte${p.opz.length===2?' duello':''}">${p.opz.map(s=>{
-      const v=n(s), mio=mieiVoti(p).includes(s), votanti=new Set(sc.map(x=>x[0])).size, tag=p.aperto?'button':'div';
-      return `<${tag} class="scelta${mio&&p.aperto?' on':''}${vinta(s)?' win':''}" ${p.aperto?`data-act="vota" data-p="${p.id}" data-n="${esc(s)}" title="${mio?'Togli il voto a':'Vota'} ${esc(s)}: puoi votare più paesi"`:`title="${esc(s)}: risultato finale"`}>${bandiera(s)}<b>${vinta(s)?'🏆 ':mio&&p.aperto?'✓ ':''}${esc(s)}</b><span>${v.length} ${v.length===1?'voto':'voti'}</span><span class="bar"><i style="display:block;width:${votanti?v.length/votanti*100:0}%"></i></span><small>${esc(v.map(x=>x[0]).join(', '))}</small></${tag}>`}).join('')}</div>
+    return `<div class="card"><span class="tag">${p.aperto?'Aperto':'Chiuso'}</span><h3>${esc(p.titolo)}</h3><div class="scelte${p.opz.length===2?' duello':''}">${p.opz.map(s=>{
+      const v=n(s), mio=io().schede?.[p.id]===s, tag=p.aperto?'button':'div';
+      return `<${tag} class="scelta${mio&&p.aperto?' on':''}${vinta(s)?' win':''}" ${p.aperto?`data-act="vota" data-p="${p.id}" data-n="${esc(s)}" title="Vota ${esc(s)}: un voto a testa, puoi cambiarlo"`:`title="${esc(s)}: risultato finale"`}>${bandiera(s)}<b>${vinta(s)?'🏆 ':mio&&p.aperto?'✓ ':''}${esc(s)}</b><span>${v.length} ${v.length===1?'voto':'voti'}</span><span class="bar"><i style="display:block;width:${sc.length?v.length/sc.length*100:0}%"></i></span><small>${esc(v.map(x=>x[0]).join(', '))}</small></${tag}>`}).join('')}</div>
       ${p.aperto?`<p class="row" style="justify-content:center"><button data-act="condividi" data-p="${p.id}" title="Manda il sondaggio agli altri">📣 Condividi sondaggio</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(invitoSond(p).testo+' '+invitoSond(p).link)}" target="_blank" rel="noopener" title="Apri WhatsApp con il messaggio pronto">Invia su WhatsApp</a><span id="sh-${p.id}" style="flex-basis:100%;text-align:center"></span></p>`:''}
       <h3>Film candidati</h3>${p.opz.map(s=>{
       const l=films.filter(f=>f.stato===s), k=p.id+'|'+s, open=tendine[k]??!!(capo&&vinta(s));
@@ -553,7 +550,7 @@ const A={
     const p={titolo,aperto:true,creato:Date.now(),opzioni:Object.fromEntries(bozza.paesi.map(s=>[slug(s),s]))};
     bozza={titolo:'',paesi:[]};for(const k in dirty)delete dirty[k];msg='';shared({sondaggi:{[nuovoId()]:p}});
   },
-  vota:d=>{const l=scelte(io().schede?.[d.p]);mine({schede:{[d.p]:l.includes(d.n)?l.filter(s=>s!==d.n):[...l,d.n]}})},
+  vota:d=>mine({schede:{[d.p]:d.n}}),
   chiudi:d=>{if(armed!=='c'+d.p){armed='c'+d.p;return render()}armed='';shared({sondaggi:{[d.p]:{aperto:false}}});annuncia()},
   elimina:d=>{if(armed!=='e'+d.p){armed='e'+d.p;return render()}armed='';shared({sondaggi:{[d.p]:null}})},
   pesca:()=>{pesca();render()},

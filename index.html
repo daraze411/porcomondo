@@ -119,9 +119,7 @@ const save=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(
 
 let me=load('porcomondo.me.v1',null), code=load('porcomondo.code.v1','');
 let locandine={}, membri={}, comune={}, online=false, unsub=[], fs=null, db=null, au=null, auth=null, capo=false;
-const hm=location.hash.match(/^#invito-([a-z0-9-]{8,40})(\/sondaggi)?$/);if(hm&&hm[1]==='cineforum'){code=hm[1];save('porcomondo.code.v1',code)}
-/* la parola d'ordine è una sola: chi ne aveva un'altra la reinserisce */
-if(code!=='cineforum'){code='';me&&(me={...me,rientra:true})}
+const hm=location.hash.match(/^#invito-([a-z0-9-]{8,40})(\/sondaggi)?$/);if(hm){code=hm[1];save('porcomondo.code.v1',code)}
 
 /* un valore null in una modifica cancella la chiave */
 function merge(t,p){for(const k in p){const v=p[k];if(v===null)delete t[k];else if(obj(v)){if(!obj(t[k]))t[k]={};merge(t[k],v)}else t[k]=v}return t}
@@ -404,13 +402,13 @@ opz(){
 
 function form(back){
   return `<div class="card"><label>Il tuo nome<input id="nome" maxlength="30" value="${esc(me?.nome||'')}" title="Usa sempre lo stesso nome su tutti i dispositivi"></label>
-  <label>Parola d'ordine del cineforum<input id="gcode" maxlength="40" value="${esc(code)}" placeholder="Chiedila all'organizzatore" title="Uguale per tutti" autocapitalize="off"></label>
-  <p class="meta">È una sola, uguale per tutto il gruppo: serve a entrare nel cineforum. Il nome invece è il tuo.</p><p class="meta"><b>Non devi salvare niente:</b> film visti, voti e commenti si salvano da soli col tuo nome. Su un altro telefono scrivi lo stesso nome e li ritrovi.</p><button data-act="entra" title="Salva ed entra">${back?'Salva':'Entra'}</button> <span>${esc(msg)}</span></div>`;
+  <label>Parola d'ordine del cineforum<input id="gcode" maxlength="40" value="${esc(code)}" placeholder="almeno 8 caratteri" title="Uguale per tutti: la sceglie l'organizzatore" autocapitalize="off"></label>
+  <p class="meta">È una sola, uguale per tutto il gruppo: serve a vedere lo stesso calendario, gli stessi sondaggi e gli stessi voti. Il nome invece è il tuo.</p><p class="meta"><b>Non devi salvare niente:</b> film visti, voti e commenti si salvano da soli col tuo nome. Su un altro telefono scrivi lo stesso nome e li ritrovi.</p><button data-act="entra" title="Salva ed entra">${back?'Salva':'Entra'}</button> <span>${esc(msg)}</span></div>`;
 }
 function render(){
   rifai();
   const y=scrollY;
-  app.innerHTML=me&&!me.rientra?V[view[0]](view.slice(1)):`${PIG}<h1>PORCO MONDO</h1>${form(false)}`;
+  app.innerHTML=me?V[view[0]](view.slice(1)):`<div style="text-align:center;letter-spacing:10px;font-weight:700">CINEFORUM</div>${PIG}<h1>PORCO MONDO</h1>${form(false)}`;
   /* rimette ciò che si sta scrivendo quando arrivano dati dagli altri */
   for(const id in dirty){const e=document.getElementById(id);if(e)e.value=dirty[id]}
   scrollTo(0,y);
@@ -540,8 +538,8 @@ const A={
   entra:()=>{
     const n=$('#nome').value.trim(), c=slug($('#gcode').value);
     if(!slug(n)){msg='Scrivi il tuo nome.';return render()}
-    if(c!=='cineforum'){msg='Parola d\'ordine sbagliata.';return render()}
-    const primo=!me||me.rientra;
+    if(c&&c.length<8){msg='La parola d\'ordine deve avere almeno 8 caratteri.';return render()}
+    const primo=!me;
     me={id:slug(n),nome:n};code=c;save('porcomondo.me.v1',me);save('porcomondo.code.v1',code);
     msg='';view=primo&&hm&&hm[2]?['sondaggi']:['home'];connect();
   }

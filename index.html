@@ -452,11 +452,10 @@ home(){
   <button class="big" data-go="calendario" title="Prossimi appuntamenti e film visti insieme">Calendario<small>${futuri().length} in programma · ${passati().length} visti insieme</small></button>
   <button class="big" data-go="sondaggi" title="Vota le nazioni e i film">Sondaggi<small>${daVotare?'Manca il tuo voto!':aperti.length?'Hai votato':'Nessun sondaggio aperto'}</small></button>
   <button class="big" data-go="proposte" title="Proponi un film o un'idea">Proposte<small>${capo&&inAttesa().length?'🔔 '+inAttesa().length+' in attesa':'Film fuori lista e idee'}</small></button>
-  <button class="big" data-go="videoteca" title="Lo scaffale di tutti i film">La videoteca<small>${films.length} DVD sugli scaffali</small></button>
   <button class="big" data-go="mappa" title="Mappa dei paesi visti">Il giro del mondo<small>La mappa dei paesi completati</small></button>
-  <button class="big" data-go="suggerimenti" title="Idee a caso per il prossimo film">Suggerimenti<small>Idee pescate a sorte</small></button>
   <button class="big" data-go="voti" title="Classifica dei film visti insieme">Classifica<small>I voti del cineforum</small></button>
   <button class="big" data-go="stats" title="I tuoi progressi e il codice di salvataggio">Le tue statistiche<small>${(n=>n?n+' film visti':'Ancora nessun film visto')(Object.keys(io().visti||{}).length)}</small></button>
+  <button class="big" data-go="videoteca" title="Lo scaffale di tutti i film">La videoteca<small>${films.length} DVD sugli scaffali</small></button>
   <button class="big" data-go="opz" title="Nome, parola d'ordine e organizzatore">Opzioni<small>Nome, invito, organizzatore</small></button>`;
 },
 videoteca(){

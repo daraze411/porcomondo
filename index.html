@@ -38,6 +38,12 @@ a{color:inherit}
 .scelta.win{background:var(--y)}.scelta .bar{width:100%;margin-top:auto;background:var(--c)}
 .scelte.duello .scelta:first-child::after{content:'VS';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:var(--r);color:var(--c);border:3px solid var(--n);font:400 20px/40px Anton,Impact,sans-serif;z-index:1}
 .wa{display:inline-block;font-weight:700;border:2px solid var(--n);border-radius:10px;padding:8px 12px;text-decoration:none}
+.gara{background:var(--y);color:var(--n);border:4px solid var(--n);border-radius:16px;box-shadow:5px 5px 0 var(--n);text-align:center;padding:12px 10px;margin:12px 0;cursor:pointer}
+.gara small{font-weight:700;letter-spacing:4px}.gara h2{margin:4px 0 10px;line-height:1.2}
+.sfidanti{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px}
+.sfidanti span{display:flex;flex-direction:column;align-items:center;gap:4px;font:400 18px Anton,Impact,sans-serif;text-transform:uppercase}
+.sfidanti b{font-weight:400}.sfidanti .flag{width:84px;border:2px solid var(--n)}
+.gara em{display:inline-block;font-style:normal;font-weight:700;background:var(--n);color:var(--c);border-radius:10px;padding:6px 16px;margin-top:12px}
 .flag{width:28px;aspect-ratio:3/2;border:1px solid #1b1f3b66;border-radius:3px;vertical-align:-3px}
 .scelta .flag{width:100%;max-width:170px;border:2px solid var(--n);border-radius:6px}
 details{border-top:1px solid #1b1f3b44}
@@ -280,6 +286,7 @@ home(){
   const aperti=sondaggi().filter(s=>s.aperto), daVotare=aperti.filter(s=>!io().schede?.[s.id]).length;
   return `<div style="text-align:center;letter-spacing:10px;font-weight:700">CINEFORUM</div>${PIG}<h1>PORCO MONDO</h1>
   <p style="text-align:center">Ciao <b>${esc(me.nome)}</b> · il cineforum ha toccato <b>${k}</b> paesi su ${ufficiali.length}</p>
+  ${aperti.map(s=>{const mio=io().schede?.[s.id];return `<div class="gara" data-go="sondaggi" role="button" tabindex="0" title="Vai al sondaggio"><small>SONDAGGIO IN CORSO</small><h2>${esc(s.titolo)}</h2><div class="sfidanti">${s.opz.map(o=>`<span>${bandiera(o)}<b>${esc(o)}</b></span>`).join('')}</div><em>${mio?'Hai votato '+esc(mio)+' ✓':'Vota adesso ›'}</em></div>`}).join('')}
   ${p?locandina(p):''}
   <button class="big" data-go="calendario" title="Prossimi appuntamenti e film visti insieme">Calendario<small>${futuri().length} in programma · ${passati().length} visti insieme</small></button>
   <button class="big" data-go="sondaggi" title="Vota le nazioni proposte">Sondaggi<small>${daVotare?'Manca il tuo voto!':aperti.length?'Hai votato':'Nessun sondaggio aperto'}</small></button>

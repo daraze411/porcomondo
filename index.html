@@ -331,16 +331,16 @@ async function disegnaManifesto(e){
   g.strokeStyle='#FFF1D6';g.lineWidth=6;g.strokeRect(24,24,1032,1502);
   g.textAlign='center';g.textBaseline='middle';
   const scrivi=(t,y,px,col,font='Anton,Impact,sans-serif',max=960)=>{do g.font=(font[0]==='"'?'700 ':'')+px+'px '+font;while(g.measureText(t).width>max&&--px>18);g.fillStyle=col;g.fillText(t,540,y,max)};
-  if(logo){const k=Math.min(760/logo.width,440/logo.height);g.drawImage(logo,540-logo.width*k/2,34+(440-logo.height*k)/2,logo.width*k,logo.height*k)}else scrivi('PORCO MONDO',160,110,'#FFF1D6');
-  scrivi('PRESENTA',500,40,'#F2B632');
-  const box={w:400,h:560,y:535};
+  if(logo){const k=Math.min(760/logo.width,350/logo.height);g.drawImage(logo,540-logo.width*k/2,48+(350-logo.height*k)/2,logo.width*k,logo.height*k)}else scrivi('PORCO MONDO',160,110,'#FFF1D6');
+  scrivi('PRESENTA',440,40,'#F2B632');
+  const box={w:460,h:620,y:480};
   if(img){const k=Math.min(box.w/img.width,box.h/img.height),w=img.width*k,h=img.height*k,x=540-w/2,y=box.y+(box.h-h)/2;g.fillStyle='#FFF1D6';g.fillRect(x-10,y-10,w+20,h+20);g.drawImage(img,x,y,w,h)}
-  else{g.fillStyle='#1B1F3B';g.fillRect(340,box.y,box.w,box.h);scrivi('AL CINEFORUM',box.y+box.h/2,56,'#FFF1D6','Anton,Impact,sans-serif',360)}
+  else{g.fillStyle='#1B1F3B';g.fillRect(540-box.w/2,box.y,box.w,box.h);scrivi('AL CINEFORUM',box.y+box.h/2,56,'#FFF1D6','Anton,Impact,sans-serif',360)}
   /* titolo su una o due righe */
   const parole=f.titolo.toUpperCase().split(' ');let righe=[parole.join(' ')];
   g.font='80px Anton,Impact,sans-serif';
   if(g.measureText(righe[0]).width>960&&parole.length>1){let best;for(let i=1;i<parole.length;i++){const a=parole.slice(0,i).join(' '),b=parole.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(b).width);if(!best||m<best.m)best={m,r:[a,b]}}righe=best.r}
-  righe.forEach((r,i)=>scrivi(r,righe.length>1?1145+i*76:1180,righe.length>1?68:84,'#FFF1D6'));
+  righe.forEach((r,i)=>scrivi(r,righe.length>1?1147+i*66:1180,righe.length>1?60:84,'#FFF1D6'));
   const regia=f.regia||d?.regia;
   scrivi([f.stato,f.anno||'',regia?'regia di '+regia:''].filter(Boolean).join(' · '),1267,30,'#FFF1D6','"DM Sans",sans-serif');
   g.fillStyle='#F2B632';g.fillRect(70,1305,940,160);

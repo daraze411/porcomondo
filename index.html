@@ -68,6 +68,7 @@ svg.map .sel{fill:var(--y)}
 .dvd b{font-size:9px;letter-spacing:.5px;border:1px solid currentColor;border-radius:8px;padding:0 3px}
 .dvd span{writing-mode:vertical-rl;font:400 14px Anton,Impact,sans-serif;letter-spacing:.3px;height:138px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dvd small{font-size:9px}
+.dvd b.stella{font-size:13px;color:var(--y);border-color:var(--y)}
 .dvd.mio{outline:3px solid var(--y)}
 .divider{align-self:flex-end;height:196px;writing-mode:vertical-rl;background:var(--c);color:var(--n);border-radius:6px 6px 0 0;padding:8px 3px;font:700 12px 'DM Sans',sans-serif;box-shadow:0 8px 0 #8a5a32;white-space:nowrap;overflow:hidden}
 .chip{display:inline-block;margin:3px}
@@ -132,7 +133,7 @@ let films=base, byId=Object.fromEntries(base.map(f=>[f.id,f]));
 /* lista di partenza + modifiche dell'organizzatore; byId tiene anche gli eliminati, per non perdere lo storico */
 function rifai(){
   const all=Object.fromEntries(base.map(f=>[f.id,f]));
-  for(const [id,f] of Object.entries(comune.aggiunti||{}))if(f.titolo&&f.stato in DATA.countries)all[id]={anno:0,regia:'',dove:'',nota:'',...f,id,area:DATA.countries[f.stato]};
+  for(const [id,f] of Object.entries(comune.aggiunti||{})){const x={anno:0,regia:'',dove:'',nota:'',...all[id],...f,id};if(x.titolo&&x.stato in DATA.countries)all[id]={...x,area:DATA.countries[x.stato]}}
   byId=all;films=Object.values(all).filter(f=>!comune.rimossi?.[f.id]);
 }
 const stati=Object.keys(DATA.countries), ufficiali=stati.filter(s=>!DATA.countries[s].startsWith('Extra'));
@@ -228,23 +229,23 @@ const PIG=`<svg viewBox="60 20 480 520" width="190" style="display:block;margin:
 
 function card(f){
   const m=media(f.id);
-  return `<div class="card"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</b> <span class="meta">${f.anno}</span>
+  return `<div class="card"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</b> <span class="meta">${f.anno}</span>${f.facile?' <span class="tag" title="Si trova facilmente">⭐ facile da trovare</span>':''}
   <div class="meta">${esc(f.stato)} · ${esc(f.regia)}${m?` · ★ ${m.m.toFixed(1)} (${m.n})`:''}</div>
   ${f.dove?`<div class="meta">Dove: ${esc(f.dove)}</div>`:''}
   <div class="row" style="margin-top:8px"><button data-act="visto" data-id="${f.id}" class="${visto(f)?'on':''}" title="Segna se tu l'hai visto per conto tuo">${visto(f)?'✓ Visto da me':'L\'ho visto'}</button>${insieme(f)?'<span class="tag" title="Proiettato al cineforum">visto dal cineforum</span>':''}</div></div>`;
 }
 function scaffale(){
   const q=slug(filt.q);
-  const l=films.filter(f=>(!filt.area||f.area===filt.area)&&(!filt.stato||f.stato===filt.stato)&&(!q||slug(f.titolo+' '+f.stato+' '+f.regia).includes(q)))
+  const l=films.filter(f=>(!filt.area||f.area===filt.area)&&(!filt.stato||f.stato===filt.stato)&&(!filt.facili||f.facile)&&(!q||slug(f.titolo+' '+f.stato+' '+f.regia).includes(q)))
     .sort((a,b)=>filt.ord==='nazione'?az(a.stato,b.stato)||az(a.titolo,b.titolo):az(a.titolo,b.titolo));
   let last='';
   return `<p>${l.length} film</p>`+(l.length?`<div class="shelf">${l.map(f=>{
     const k=filt.ord==='nazione'?f.stato:slug(f.titolo)[0].toUpperCase().replace(/[0-9]/,'0-9');
     const d=k!==last?`<div class="divider">${esc(last=k)}</div>`:'';
-    return d+`<button class="dvd ${visto(f)?'mio':''}" style="background:${col(f)}" data-act="apri" data-id="${f.id}" title="${esc(f.titolo)} (${esc(f.stato)}, ${f.anno})"><b>DVD</b><span>${esc(f.titolo)}</span><small>${f.anno}</small></button>`}).join('')}</div>`:'<div class="card">Nessun DVD con questi filtri.</div>');
+    return d+`<button class="dvd ${visto(f)?'mio':''}" style="background:${col(f)}" data-act="apri" data-id="${f.id}" title="${esc(f.titolo)} (${esc(f.stato)}, ${f.anno})${f.facile?' · facile da trovare':''}">${f.facile?'<b class="stella">★</b>':'<b>DVD</b>'}<span>${esc(f.titolo)}</span><small>${f.anno}</small></button>`}).join('')}</div>`:'<div class="card">Nessun DVD con questi filtri.</div>');
 }
 const opzNazioni=(x,vuoto='Scegli…')=>`<option value="">${vuoto}</option>`+[...stati].sort(az).map(s=>`<option ${s===x?'selected':''}>${esc(s)}</option>`).join('');
-const gestione=f=>capo?`<p class="row" style="justify-content:center"><button data-go="modifica" data-id="${f.id}" title="Solo organizzatore">Modifica</button><button data-act="rimuovi" data-id="${f.id}" title="Solo organizzatore">${armed==='r'+f.id?'Tocca di nuovo per eliminare':'Elimina dalla lista'}</button></p>`:'';
+const gestione=f=>capo?`<p class="row" style="justify-content:center"><button data-go="modifica" data-id="${f.id}" title="Solo organizzatore">Modifica</button><button data-act="facile" data-id="${f.id}" class="${f.facile?'on':''}" title="Solo organizzatore: segna i film che si trovano facilmente">${f.facile?'⭐ Facile da trovare':'☆ Segna come facile'}</button><button data-act="rimuovi" data-id="${f.id}" title="Solo organizzatore">${armed==='r'+f.id?'Tocca di nuovo per eliminare':'Elimina dalla lista'}</button></p>`:'';
 /* orari "locali": finiscono nel calendario come li ha scritti l'organizzatore */
 const orari=e=>{const t=new Date(`${e.data}T${e.ora||'21:00'}`),p=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}00`;return [p(t),p(new Date(+t+3*36e5))]};
 const promemoria=e=>{const [a,b]=orari(e),u='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:'Porco Mondo: '+e.f.titolo,dates:a+'/'+b,ctz:'Europe/Rome',location:e.luogo||'',details:'Cineforum Porco Mondo · '+e.f.stato});
@@ -273,25 +274,42 @@ async function tmdb(path,q={}){
   const h={};if(k.startsWith('eyJ'))h.Authorization='Bearer '+k;else u.searchParams.set('api_key',k);
   const r=await fetch(u,{headers:h});if(!r.ok)throw r.status;return r.json();
 }
-async function cerca(f){
+const piattaforme=d=>{const it=d['watch/providers']?.results?.IT||{}, nomi=(...k)=>[...new Set(k.flatMap(x=>(it[x]||[]).map(p=>p.provider_name)))].slice(0,6);return {a:nomi('flatrate','free','ads'),n:nomi('rent','buy')}};
+async function cerca(f,muto){
   try{
     const l=(await tmdb('search/movie',{query:f.titolo,language:'it-IT'})).results||[];
     /* senza un anno compatibile meglio nessun risultato che il film sbagliato */
     const m=l.find(x=>!f.anno||Math.abs(+String(x.release_date).slice(0,4)-f.anno)<=1);
     if(!m){schedeFilm[f.id]={no:1,t:f.titolo}}else{
-      const d=await tmdb('movie/'+(+m.id),{language:'it-IT',append_to_response:'credits'});
+      const d=await tmdb('movie/'+(+m.id),{language:'it-IT',append_to_response:'credits,watch/providers'});
       let trama=d.overview||'', en=false;
       if(!trama){trama=(await tmdb('movie/'+(+m.id),{language:'en-US'})).overview||'';en=!!trama}
-      schedeFilm[f.id]={t:f.titolo,tmdb:+m.id,imdb:/^tt\d+$/.test(d.imdb_id)?d.imdb_id:'',trama,en,durata:+d.runtime||0,generi:(d.genres||[]).map(g=>g.name).join(', '),
+      schedeFilm[f.id]={t:f.titolo,it:piattaforme(d),ts:Date.now(),tmdb:+m.id,imdb:/^tt\d+$/.test(d.imdb_id)?d.imdb_id:'',trama,en,durata:+d.runtime||0,generi:(d.genres||[]).map(g=>g.name).join(', '),
         cast:(d.credits?.cast||[]).slice(0,6).map(c=>c.name).join(', '),regia:(d.credits?.crew||[]).filter(c=>c.job==='Director').map(c=>c.name).join(', '),poster:/^\/[\w-]+\.(jpg|png)$/.test(d.poster_path)?d.poster_path:''};
     }
     save('porcomondo.tmdb.v1',schedeFilm);
   }catch(e){falliti[f.id]=e===401?'La chiave TMDB non è valida.':'Scheda non scaricata: riprova più tardi.'}
-  inCorso.delete(f.id);render();
+  inCorso.delete(f.id);if(!muto)render();
+}
+let scan='';
+async function controllaTutti(){
+  if(scan.startsWith('Controllo'))return;
+  const da=films.filter(f=>f.facile===undefined), segni={};let n=0,k=0,err=0;
+  const scrivi=t=>{scan=t;const e=$('#scan');if(e)e.textContent=t};
+  for(const f of da){
+    scrivi('Controllo '+(++k)+' di '+da.length+'… trovati '+n+'. Lascia aperta la pagina.');
+    let c=schedeFilm[f.id];
+    if(!c||c.t!==f.titolo||(!c.no&&!(Date.now()-c.ts<6048e5))){delete falliti[f.id];await cerca(f,true);c=schedeFilm[f.id]}
+    if(falliti[f.id]){if(++err>=5)return scrivi('Controllo interrotto: '+falliti[f.id]+' Riprova più tardi.');continue}
+    err=0;
+    if(c?.it&&(c.it.a.length||c.it.n.length)){segni[f.id]={facile:true};n++}
+  }
+  if(n)shared({aggiunti:segni});
+  scrivi('Fatto: '+n+' film segnati con la ⭐.');render();
 }
 function dati(f){
   const c=schedeFilm[f.id];
-  if(chiaveT()&&(!c||c.t!==f.titolo)&&!inCorso.has(f.id)&&!falliti[f.id]){inCorso.add(f.id);cerca(f)}
+  if(chiaveT()&&(!c||c.t!==f.titolo||(!c.no&&!(Date.now()-c.ts<6048e5)))&&!inCorso.has(f.id)&&!falliti[f.id]){inCorso.add(f.id);cerca(f)}
   return c&&c.t===f.titolo&&!c.no?c:null;
 }
 function info(f){
@@ -303,6 +321,7 @@ function info(f){
   <p><b>Regia:</b> ${esc(f.regia||d?.regia||'non indicata')}</p>${cast?`<p><b>Cast:</b> ${esc(cast)}</p>`:''}
   <p class="meta">${esc([f.stato,f.anno||'',d?.durata?d.durata+' min':'',d?.generi].filter(Boolean).join(' · '))}</p>
   <p>${trama?esc(trama)+(!f.trama&&d?.en?' <i>(trama disponibile solo in inglese)</i>':''):esc(stato)}</p>
+  ${d?.it?`<p><b>In Italia:</b> ${d.it.a.length||d.it.n.length?esc([d.it.a.length?'in abbonamento o gratis su '+d.it.a.join(', '):'',d.it.n.length?'a noleggio o in vendita su '+d.it.n.join(', '):''].filter(Boolean).join('; ')):'non risulta su nessuna piattaforma'} <span class="meta">(dati JustWatch)</span></p>`:''}
   <p class="meta">${d?.imdb?`<a href="https://www.imdb.com/title/${d.imdb}/" target="_blank" rel="noopener" title="Apri su IMDb">IMDb</a>`:`<a href="https://www.imdb.com/find/?q=${q}" target="_blank" rel="noopener" title="Cerca su IMDb">Cerca su IMDb</a>`} · <a href="https://letterboxd.com/${d?.imdb?'imdb/'+d.imdb:'search/'+q}/" target="_blank" rel="noopener" title="Apri su Letterboxd">Letterboxd</a></p></div></div>`;
 }
 const fonte=()=>chiaveT()?'<p class="meta">Schede e immagini da TMDB. Questo prodotto usa l\'API di TMDB ma non è approvato né certificato da TMDB.'+(chiaveO()?' Voti IMDb tramite OMDb.':'')+'</p>':'';
@@ -412,7 +431,7 @@ home(){
 videoteca(){
   const aree=[...new Set(Object.values(DATA.countries))];
   const st=[...new Set(films.filter(f=>!filt.area||f.area===filt.area).map(f=>f.stato))].sort(az);
-  return head('La videoteca')+`<div class="row"><button data-act="ord" data-n="titolo" class="${filt.ord==='titolo'?'on':''}" title="Ordine alfabetico dei titoli">A-Z per film</button><button data-act="ord" data-n="nazione" class="${filt.ord==='nazione'?'on':''}" title="Ordine alfabetico delle nazioni">A-Z per nazione</button></div>
+  return head('La videoteca')+`<div class="row"><button data-act="ord" data-n="titolo" class="${filt.ord==='titolo'?'on':''}" title="Ordine alfabetico dei titoli">A-Z per film</button><button data-act="ord" data-n="nazione" class="${filt.ord==='nazione'?'on':''}" title="Ordine alfabetico delle nazioni">A-Z per nazione</button><button data-act="facili" class="${filt.facili?'on':''}" title="Mostra solo i film che si trovano facilmente">⭐ Solo facili</button></div>
   <div class="row" style="margin-top:8px"><select id="area" title="Filtra per continente"><option value="">Tutti i continenti</option>${aree.map(a=>`<option ${a===filt.area?'selected':''}>${esc(a)}</option>`).join('')}</select>
   <select id="stato" title="Filtra per nazione"><option value="">Tutte le nazioni</option>${st.map(s=>`<option ${s===filt.stato?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
   <p><input id="q" placeholder="Cerca titolo, nazione o regista" title="Scrivi per filtrare" value="${esc(filt.q)}"></p>${capo?'<p><button data-go="modifica" title="Solo organizzatore">＋ Aggiungi un film</button></p>':''}<p class="meta">Tocca un DVD per aprirlo. Bordo giallo: l'hai visto.</p><div id="res">${scaffale()}</div>`;
@@ -469,7 +488,7 @@ sondaggi(){
       ${p.aperto?`<p class="row" style="justify-content:center"><button data-act="condividi" data-p="${p.id}" title="Manda il sondaggio agli altri">📣 Condividi sondaggio</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(invitoSond(p).testo+' '+invitoSond(p).link)}" target="_blank" rel="noopener" title="Apri WhatsApp con il messaggio pronto">Invia su WhatsApp</a><span id="sh-${p.id}" style="flex-basis:100%;text-align:center"></span></p>`:''}
       <h3>Film candidati</h3>${p.opz.map(s=>{
       const l=films.filter(f=>f.stato===s), k=p.id+'|'+s, open=tendine[k]??!!(capo&&vinta(s));
-      return `<details data-k="${esc(k)}" ${open?'open':''}><summary title="Mostra o nascondi i film di ${esc(s)}">${bandiera(s)} ${esc(s)} · ${l.length} film</summary>${l.map(f=>`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</b>${vinta(s)&&capo?` <button data-act="programma" data-id="${f.id}" title="Metti in calendario questo film">Programma</button>`:''}${info(f)}</div>`).join('')}</details>`}).join('')}${fonte()}
+      return `<details data-k="${esc(k)}" ${open?'open':''}><summary title="Mostra o nascondi i film di ${esc(s)}">${bandiera(s)} ${esc(s)} · ${l.length} film${l.some(f=>f.facile)?' · ⭐ '+l.filter(f=>f.facile).length:''}</summary>${l.map(f=>`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${f.facile?'⭐ ':''}${esc(f.titolo)}</b>${vinta(s)&&capo?` <button data-act="programma" data-id="${f.id}" title="Metti in calendario questo film">Programma</button>`:''}${info(f)}</div>`).join('')}</details>`}).join('')}${fonte()}
       ${capo?`<div class="row">${p.aperto?`<button data-act="chiudi" data-p="${p.id}" title="Solo organizzatore">${armed==='c'+p.id?'Tocca di nuovo per chiudere':'Chiudi il sondaggio'}</button>`:''}<button data-act="elimina" data-p="${p.id}" title="Solo organizzatore">${armed==='e'+p.id?'Tocca di nuovo per eliminare':'Elimina'}</button></div>`:''}</div>`}).join('')||'<p>Nessun sondaggio per ora.</p>')+(su?'':nuovo);
 },
 suggerimenti(){
@@ -509,7 +528,7 @@ stats(){
 },
 opz(){
   const link=location.origin+location.pathname+'#invito-'+code;
-  return head('Opzioni')+form(true)+(capo?`<div class="card"><h3>Trame e locandine</h3><p>Con una chiave gratuita di TMDB l'app scarica trama in italiano, regia, cast e locandina. Si crea su themoviedb.org: Impostazioni, poi API.</p><input id="tkey" value="${esc(chiaveT())}" title="Chiave API di TMDB" autocomplete="off"><p><b>Voto IMDb (facoltativo).</b> Serve una chiave gratuita di OMDb: si chiede su omdbapi.com, sezione API Key, e va attivata dal link che arriva per email.</p><input id="okey" value="${esc(chiaveO())}" placeholder="Chiave OMDb" title="Chiave API di OMDb" autocomplete="off"><button data-act="chiave" title="Salva le chiavi per tutto il gruppo">Salva chiavi</button> <span>${esc(msg)}</span></div>`:'')+(code&&ONLINE_HOST?`<div class="card"><h3>Invita</h3><p>Chi apre questo link deve solo scrivere il suo nome.</p><input id="inv" readonly value="${esc(link)}" title="Link d'invito"><button data-act="invito" title="Copia il link">Copia link</button></div>
+  return head('Opzioni')+form(true)+(capo?`<div class="card"><h3>Trame e locandine</h3><p>Con una chiave gratuita di TMDB l'app scarica trama in italiano, regia, cast e locandina. Si crea su themoviedb.org: Impostazioni, poi API.</p><input id="tkey" value="${esc(chiaveT())}" title="Chiave API di TMDB" autocomplete="off"><p><b>Voto IMDb (facoltativo).</b> Serve una chiave gratuita di OMDb: si chiede su omdbapi.com, sezione API Key, e va attivata dal link che arriva per email.</p><input id="okey" value="${esc(chiaveO())}" placeholder="Chiave OMDb" title="Chiave API di OMDb" autocomplete="off"><button data-act="chiave" title="Salva le chiavi per tutto il gruppo">Salva chiavi</button> <span>${esc(msg)}</span></div>`+(chiaveT()?`<div class="card"><h3>Film facili da trovare</h3><p>Controlla tutta la lista e mette la ⭐ ai film che risultano in streaming, a noleggio o in vendita in Italia. Ci vogliono alcuni minuti. I segni che hai messo o tolto a mano restano come sono.</p><button data-act="scan" title="Controlla la disponibilità in Italia">Controlla tutta la lista</button> <p id="scan">${esc(scan)}</p><p class="meta">Disponibilità: dati JustWatch tramite TMDB.</p></div>`:''):'')+(code&&ONLINE_HOST?`<div class="card"><h3>Invita</h3><p>Chi apre questo link deve solo scrivere il suo nome.</p><input id="inv" readonly value="${esc(link)}" title="Link d'invito"><button data-act="invito" title="Copia il link">Copia link</button></div>
   <div class="card"><h3>Organizzatore</h3>${capo?'<p>Hai i comandi per sondaggi e calendario.</p>':'<p>Riservato a chi gestisce il cineforum.</p><button data-act="google" title="Accedi con l\'account Google dell\'organizzatore">Accedi con Google</button>'} <span>${esc(msg)}</span></div>`:'');
 }};
 
@@ -604,11 +623,14 @@ const A={
   visto:d=>{mine({visti:{[d.id]:io().visti?.[d.id]?null:true}});if(view[0]==='videoteca'&&$('#over').classList.contains('show'))A.apri(d)},
   voto:d=>mine({voti:{[d.id]:io().voti?.[d.id]===+d.n?null:+d.n}}),
   comm:d=>{const k='c-'+d.id,t=$('#'+k).value.trim();delete dirty[k];mine({commenti:{[d.id]:t||null}})},
-  apri:d=>{const f=byId[d.id],o=$('#over');o.innerHTML=`<div style="max-width:420px;width:100%"><div style="background:${col(f)};border-radius:6px 14px 14px 6px;border-left:14px solid #0006;padding:22px 16px"><div class="meta">${esc(f.stato)} · ${f.anno}</div><h2 style="font-size:40px">${esc(f.titolo)}</h2><p>di ${esc(f.regia)}</p>${f.dove?`<p class="meta">Dove: ${esc(f.dove)}</p>`:''}</div>
+  apri:d=>{const f=byId[d.id],o=$('#over');o.innerHTML=`<div style="max-width:420px;width:100%"><div style="background:${col(f)};border-radius:6px 14px 14px 6px;border-left:14px solid #0006;padding:22px 16px"><div class="meta">${esc(f.stato)} · ${f.anno}</div><h2 style="font-size:40px">${esc(f.titolo)}</h2><p>di ${esc(f.regia)}</p>${f.facile?'<p><b>⭐ Facile da trovare</b></p>':''}${f.dove?`<p class="meta">Dove: ${esc(f.dove)}</p>`:''}</div>
     <p class="row" style="justify-content:center"><button data-act="chiudiover" title="Rimetti il DVD a posto">‹ Indietro</button><button data-act="visto" data-id="${f.id}" title="Segna se l'hai visto per conto tuo">${visto(f)?'✓ Visto da me':'L\'ho visto'}</button><button data-go="film" data-id="${f.id}" title="Voti, commenti e note">Scheda</button></p><div class="card scheda">${info(f)}${fonte()}</div>${gestione(f)}</div>`;o.dataset.dvd=f.id;o.classList.add('show')},
   manifesto:d=>manifesto(d.id),
   stile:d=>{manifestoTV=d.n==='tv';manifesto(d.id)},
   mandaman:()=>{navigator.share({files:[manifestoFile],text:manifestoTesto}).catch(()=>{})},
+  scan:()=>{controllaTutti()},
+  facili:()=>{filt.facili=!filt.facili;render()},
+  facile:d=>{const f=byId[d.id];shared({aggiunti:{[d.id]:{facile:!f.facile}}});if($('#over').classList.contains('show'))A.apri(d);else render()},
   chiudiover:()=>{delete $('#over').dataset.dvd;$('#over').classList.remove('show');if(view[0]==='videoteca')$('#res').innerHTML=scaffale()},
   ord:d=>{filt.ord=d.n;render()},
   programma:d=>{prog=d.id;go('calendario')},

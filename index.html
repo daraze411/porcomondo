@@ -324,31 +324,31 @@ async function disegnaManifesto(e){
   const src=/^data:image\/jpeg;base64,/.test(up||'')?up:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster+'?m':'';
   try{await Promise.all([document.fonts.load('80px Anton'),document.fonts.load('700 30px "DM Sans"')])}catch(x){}
   const [logo,img]=await Promise.all([carica(manifestoTV?LOGOTV:LOGO.match(/src="([^"]+)"/)[1]),carica(src)]);
-  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=1080;c.height=1350;
-  g.fillStyle='#BF2F1B';g.fillRect(0,0,1080,1350);
-  for(let x=0;x<1080;x+=120){const t=g.createLinearGradient(x,0,x+120,0);t.addColorStop(0,'#0006');t.addColorStop(.5,'#0000');t.addColorStop(1,'#0006');g.fillStyle=t;g.fillRect(x,0,120,1350)}
-  g.strokeStyle='#FFF1D6';g.lineWidth=6;g.strokeRect(24,24,1032,1302);
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=1080;c.height=1550;
+  g.fillStyle='#BF2F1B';g.fillRect(0,0,1080,1550);
+  for(let x=0;x<1080;x+=120){const t=g.createLinearGradient(x,0,x+120,0);t.addColorStop(0,'#0006');t.addColorStop(.5,'#0000');t.addColorStop(1,'#0006');g.fillStyle=t;g.fillRect(x,0,120,1550)}
+  g.strokeStyle='#FFF1D6';g.lineWidth=6;g.strokeRect(24,24,1032,1502);
   g.textAlign='center';g.textBaseline='middle';
   const scrivi=(t,y,px,col,font='Anton,Impact,sans-serif',max=960)=>{do g.font=(font[0]==='"'?'700 ':'')+px+'px '+font;while(g.measureText(t).width>max&&--px>18);g.fillStyle=col;g.fillText(t,540,y,max)};
-  if(logo){const k=Math.min(620/logo.width,(manifestoTV?248:230)/logo.height);g.drawImage(logo,540-logo.width*k/2,34+(248-logo.height*k)/2,logo.width*k,logo.height*k)}else scrivi('PORCO MONDO',160,110,'#FFF1D6');
-  scrivi('PRESENTA',300,34,'#F2B632');
-  const box={w:400,h:560,y:335};
+  if(logo){const k=Math.min(760/logo.width,440/logo.height);g.drawImage(logo,540-logo.width*k/2,34+(440-logo.height*k)/2,logo.width*k,logo.height*k)}else scrivi('PORCO MONDO',160,110,'#FFF1D6');
+  scrivi('PRESENTA',500,40,'#F2B632');
+  const box={w:400,h:560,y:535};
   if(img){const k=Math.min(box.w/img.width,box.h/img.height),w=img.width*k,h=img.height*k,x=540-w/2,y=box.y+(box.h-h)/2;g.fillStyle='#FFF1D6';g.fillRect(x-10,y-10,w+20,h+20);g.drawImage(img,x,y,w,h)}
   else{g.fillStyle='#1B1F3B';g.fillRect(340,box.y,box.w,box.h);scrivi('AL CINEFORUM',box.y+box.h/2,56,'#FFF1D6','Anton,Impact,sans-serif',360)}
   /* titolo su una o due righe */
   const parole=f.titolo.toUpperCase().split(' ');let righe=[parole.join(' ')];
   g.font='80px Anton,Impact,sans-serif';
   if(g.measureText(righe[0]).width>960&&parole.length>1){let best;for(let i=1;i<parole.length;i++){const a=parole.slice(0,i).join(' '),b=parole.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(b).width);if(!best||m<best.m)best={m,r:[a,b]}}righe=best.r}
-  righe.forEach((r,i)=>scrivi(r,righe.length>1?945+i*76:980,righe.length>1?68:84,'#FFF1D6'));
+  righe.forEach((r,i)=>scrivi(r,righe.length>1?1145+i*76:1180,righe.length>1?68:84,'#FFF1D6'));
   const regia=f.regia||d?.regia;
-  scrivi([f.stato,f.anno||'',regia?'regia di '+regia:''].filter(Boolean).join(' · '),1067,30,'#FFF1D6','"DM Sans",sans-serif');
-  g.fillStyle='#F2B632';g.fillRect(70,1105,940,160);
-  g.fillStyle='#BF2F1B';for(const x of [70,1010]){g.beginPath();g.arc(x,1185,26,0,7);g.fill()}
+  scrivi([f.stato,f.anno||'',regia?'regia di '+regia:''].filter(Boolean).join(' · '),1267,30,'#FFF1D6','"DM Sans",sans-serif');
+  g.fillStyle='#F2B632';g.fillRect(70,1305,940,160);
+  g.fillStyle='#BF2F1B';for(const x of [70,1010]){g.beginPath();g.arc(x,1385,26,0,7);g.fill()}
   const giorno=quando(e).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
   const dove=[e.ora?'ORE '+e.ora:'',(e.luogo||'').toUpperCase()].filter(Boolean).join('  ·  ');
-  scrivi(giorno,dove?1158:1187,62,'#1B1F3B','Anton,Impact,sans-serif',860);
-  if(dove)scrivi(dove,1224,42,'#1B1F3B','Anton,Impact,sans-serif',860);
-  scrivi('Vieni a vederlo con noi!',1298,34,'#FFF1D6','"DM Sans",sans-serif');
+  scrivi(giorno,dove?1358:1387,62,'#1B1F3B','Anton,Impact,sans-serif',860);
+  if(dove)scrivi(dove,1424,42,'#1B1F3B','Anton,Impact,sans-serif',860);
+  scrivi('Vieni a vederlo con noi!',1498,34,'#FFF1D6','"DM Sans",sans-serif');
   return c;
 }
 async function manifesto(id){

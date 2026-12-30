@@ -49,6 +49,7 @@ a{color:inherit}
 .sfidanti span{display:flex;flex-direction:column;align-items:center;gap:4px;font:400 18px Anton,Impact,sans-serif;text-transform:uppercase}
 .sfidanti b{font-weight:400}.sfidanti .flag{width:84px;border:2px solid var(--n)}
 .gara em{display:inline-block;font-style:normal;font-weight:700;background:var(--n);color:var(--c);border-radius:10px;padding:6px 16px;margin-top:12px}
+.info .tag{font-weight:700}
 .flag{width:28px;aspect-ratio:3/2;border:1px solid #1b1f3b66;border-radius:3px;vertical-align:-3px}
 .scelta .flag{width:100%;max-width:170px;border:2px solid var(--n);border-radius:6px}
 details{border-top:1px solid #1b1f3b44}
@@ -249,8 +250,24 @@ const promemoria=e=>{const [a,b]=orari(e),u='https://calendar.google.com/calenda
   return `<p class="row"><b>Promemoria:</b> <a href="${esc(u)}" target="_blank" rel="noopener" title="Aggiungi a Google Calendar">Google Calendar</a>${ONLINE_HOST?` <button data-act="ics" data-id="${e.id}" title="File per il calendario del telefono, con avviso il giorno prima e due ore prima">Calendario del telefono</button>`:''}</p>`};
 /* ---- scheda informativa: campi scritti dall'organizzatore, il resto da TMDB ---- */
 const schedeFilm=load('porcomondo.tmdb.v1',{}), inCorso=new Set(), falliti={};
+/* le due chiavi stanno nello stesso campo ("TMDB OMDb"), così le regole del database non cambiano */
+const chiaveT=()=>(comune.tmdb||'').split(' ')[0], chiaveO=()=>(comune.tmdb||'').split(' ')[1]||'';
+const votiImdb=load('porcomondo.imdb.v1',{}), inVoto=new Set();
+async function cercaVoto(id){
+  try{
+    const r=await fetch('https://www.omdbapi.com/?apikey='+encodeURIComponent(chiaveO())+'&i='+id), j=await r.json();
+    if(!r.ok||j.Response!=='True')return;   /* resta in inVoto: niente nuovi tentativi fino al ricaricamento */
+    votiImdb[id]={v:/^\d+(\.\d)?$/.test(j.imdbRating)?j.imdbRating:'',ts:Date.now()};save('porcomondo.imdb.v1',votiImdb);inVoto.delete(id);render();
+  }catch(e){}
+}
+function votoImdb(id){
+  if(!id)return '';
+  const c=votiImdb[id];
+  if(chiaveO()&&(!c||Date.now()-c.ts>6048e5)&&!inVoto.has(id)){inVoto.add(id);cercaVoto(id)}
+  return c?.v?c.v.replace('.',','):'';
+}
 async function tmdb(path,q={}){
-  const k=comune.tmdb, u=new URL('https://api.themoviedb.org/3/'+path);
+  const k=chiaveT(), u=new URL('https://api.themoviedb.org/3/'+path);
   for(const [n,v] of Object.entries(q))u.searchParams.set(n,v);
   const h={};if(k.startsWith('eyJ'))h.Authorization='Bearer '+k;else u.searchParams.set('api_key',k);
   const r=await fetch(u,{headers:h});if(!r.ok)throw r.status;return r.json();
@@ -273,19 +290,21 @@ async function cerca(f){
 }
 function dati(f){
   const c=schedeFilm[f.id];
-  if(comune.tmdb&&(!c||c.t!==f.titolo)&&!inCorso.has(f.id)&&!falliti[f.id]){inCorso.add(f.id);cerca(f)}
+  if(chiaveT()&&(!c||c.t!==f.titolo)&&!inCorso.has(f.id)&&!falliti[f.id]){inCorso.add(f.id);cerca(f)}
   return c&&c.t===f.titolo&&!c.no?c:null;
 }
 function info(f){
   const d=dati(f), trama=f.trama||d?.trama, cast=f.cast||d?.cast, q=encodeURIComponent(f.titolo);
-  const stato=trama?'':inCorso.has(f.id)?'Cerco la scheda…':falliti[f.id]||(!comune.tmdb?'Trama non ancora disponibile.':'Trama non trovata.');
+  const stato=trama?'':inCorso.has(f.id)?'Cerco la scheda…':falliti[f.id]||(!chiaveT()?'Trama non ancora disponibile.':'Trama non trovata.');
+  const voto=votoImdb(d?.imdb);
   return `<div class="info">${d?.poster?`<img src="https://image.tmdb.org/t/p/w185${d.poster}" alt="Locandina">`:''}<div>
+  ${voto?`<p><span class="tag" title="Voto medio degli utenti di IMDb">★ IMDb ${voto}/10</span></p>`:''}
   <p><b>Regia:</b> ${esc(f.regia||d?.regia||'non indicata')}</p>${cast?`<p><b>Cast:</b> ${esc(cast)}</p>`:''}
   <p class="meta">${esc([f.stato,f.anno||'',d?.durata?d.durata+' min':'',d?.generi].filter(Boolean).join(' · '))}</p>
   <p>${trama?esc(trama)+(!f.trama&&d?.en?' <i>(trama disponibile solo in inglese)</i>':''):esc(stato)}</p>
   <p class="meta">${d?.imdb?`<a href="https://www.imdb.com/title/${d.imdb}/" target="_blank" rel="noopener" title="Apri su IMDb">IMDb</a>`:`<a href="https://www.imdb.com/find/?q=${q}" target="_blank" rel="noopener" title="Cerca su IMDb">Cerca su IMDb</a>`} · <a href="https://letterboxd.com/${d?.imdb?'imdb/'+d.imdb:'search/'+q}/" target="_blank" rel="noopener" title="Apri su Letterboxd">Letterboxd</a></p></div></div>`;
 }
-const fonte=()=>comune.tmdb?'<p class="meta">Schede e immagini da TMDB. Questo prodotto usa l\'API di TMDB ma non è approvato né certificato da TMDB.</p>':'';
+const fonte=()=>chiaveT()?'<p class="meta">Schede e immagini da TMDB. Questo prodotto usa l\'API di TMDB ma non è approvato né certificato da TMDB.'+(chiaveO()?' Voti IMDb tramite OMDb.':'')+'</p>':'';
 function locandina(e){
   const img=locandine[e.id]?.img, buona=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img||''), d=dati(e.f);
   const src=buona?img:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster:'', ora=e.ora?`<div class="ora">ORE ${esc(e.ora)}</div>`:'';
@@ -433,7 +452,7 @@ stats(){
 },
 opz(){
   const link=location.origin+location.pathname+'#invito-'+code;
-  return head('Opzioni')+form(true)+(capo?`<div class="card"><h3>Trame e locandine</h3><p>Con una chiave gratuita di TMDB l'app scarica trama in italiano, regia, cast e locandina. Si crea su themoviedb.org: Impostazioni, poi API.</p><input id="tkey" value="${esc(comune.tmdb||'')}" title="Chiave API di TMDB" autocomplete="off"><button data-act="chiave" title="Salva la chiave per tutto il gruppo">Salva chiave</button> <span>${esc(msg)}</span></div>`:'')+(code&&ONLINE_HOST?`<div class="card"><h3>Invita</h3><p>Chi apre questo link deve solo scrivere il suo nome.</p><input id="inv" readonly value="${esc(link)}" title="Link d'invito"><button data-act="invito" title="Copia il link">Copia link</button></div>
+  return head('Opzioni')+form(true)+(capo?`<div class="card"><h3>Trame e locandine</h3><p>Con una chiave gratuita di TMDB l'app scarica trama in italiano, regia, cast e locandina. Si crea su themoviedb.org: Impostazioni, poi API.</p><input id="tkey" value="${esc(chiaveT())}" title="Chiave API di TMDB" autocomplete="off"><p><b>Voto IMDb (facoltativo).</b> Serve una chiave gratuita di OMDb: si chiede su omdbapi.com, sezione API Key, e va attivata dal link che arriva per email.</p><input id="okey" value="${esc(chiaveO())}" placeholder="Chiave OMDb" title="Chiave API di OMDb" autocomplete="off"><button data-act="chiave" title="Salva le chiavi per tutto il gruppo">Salva chiavi</button> <span>${esc(msg)}</span></div>`:'')+(code&&ONLINE_HOST?`<div class="card"><h3>Invita</h3><p>Chi apre questo link deve solo scrivere il suo nome.</p><input id="inv" readonly value="${esc(link)}" title="Link d'invito"><button data-act="invito" title="Copia il link">Copia link</button></div>
   <div class="card"><h3>Organizzatore</h3>${capo?'<p>Hai i comandi per sondaggi e calendario.</p>':'<p>Riservato a chi gestisce il cineforum.</p><button data-act="google" title="Accedi con l\'account Google dell\'organizzatore">Accedi con Google</button>'} <span>${esc(msg)}</span></div>`:'');
 }};
 
@@ -541,7 +560,12 @@ const A={
   },
   leva:d=>{if(armed!==d.id){armed=d.id;return render()}armed='';if(locandine[d.id])write(['locandine',d.id],{img:null});shared({eventi:{[d.id]:null}})},
   senzaloc:d=>write(['locandine',d.id],{img:null}),
-  chiave:()=>{const k=$('#tkey').value.trim();if(k&&!/^([a-f0-9]{32}|eyJ[\w.-]+)$/.test(k)){msg='Non sembra una chiave TMDB.';return render()}delete dirty.tkey;for(const i in falliti)delete falliti[i];for(const i in schedeFilm)delete schedeFilm[i];save('porcomondo.tmdb.v1',schedeFilm);msg=k?'Chiave salvata.':'Chiave rimossa.';shared({tmdb:k||null});render()},
+  chiave:()=>{const k=$('#tkey').value.trim(), o=$('#okey').value.trim();
+    if(k&&!/^([a-f0-9]{32}|eyJ[\w.-]+)$/.test(k)){msg='Non sembra una chiave TMDB.';return render()}
+    if(o&&!/^[a-z0-9]{8}$/i.test(o)){msg='Non sembra una chiave OMDb (8 caratteri).';return render()}
+    delete dirty.tkey;delete dirty.okey;for(const i in falliti)delete falliti[i];inVoto.clear();
+    if(k!==chiaveT()){for(const i in schedeFilm)delete schedeFilm[i];save('porcomondo.tmdb.v1',schedeFilm)}
+    const v=o?k+' '+o:k;msg=v?'Chiavi salvate.':'Chiavi rimosse.';shared({tmdb:v||null});render()},
   tolgip:d=>{bozza.paesi=bozza.paesi.filter(s=>s!==d.n);render()},
   inbozza:d=>{if(!bozza.paesi.includes(d.n))bozza.paesi.push(d.n);go('sondaggi')},
   pubblica:()=>{

@@ -325,10 +325,10 @@ async function disegnaManifesto(e){
   const src=/^data:image\/jpeg;base64,/.test(up||'')?up:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster+'?m':'';
   try{await Promise.all([document.fonts.load('80px Anton'),document.fonts.load('700 30px "DM Sans"')])}catch(x){}
   const [logo,img]=await Promise.all([carica(manifestoTV?LOGOTV:LOGOPOP),carica(src)]);
-  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=1080;c.height=1550;
-  g.fillStyle='#BF2F1B';g.fillRect(0,0,1080,1550);
-  for(let x=0;x<1080;x+=120){const t=g.createLinearGradient(x,0,x+120,0);t.addColorStop(0,'#0006');t.addColorStop(.5,'#0000');t.addColorStop(1,'#0006');g.fillStyle=t;g.fillRect(x,0,120,1550)}
-  g.strokeStyle='#FFF1D6';g.lineWidth=6;g.strokeRect(24,24,1032,1502);
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=1080;c.height=1515;
+  g.fillStyle='#BF2F1B';g.fillRect(0,0,1080,1515);
+  for(let x=0;x<1080;x+=120){const t=g.createLinearGradient(x,0,x+120,0);t.addColorStop(0,'#0006');t.addColorStop(.5,'#0000');t.addColorStop(1,'#0006');g.fillStyle=t;g.fillRect(x,0,120,1515)}
+  g.strokeStyle='#FFF1D6';g.lineWidth=6;g.strokeRect(24,24,1032,1467);
   g.textAlign='center';g.textBaseline='middle';
   const scrivi=(t,y,px,col,font='Anton,Impact,sans-serif',max=960)=>{do g.font=(font[0]==='"'?'700 ':'')+px+'px '+font;while(g.measureText(t).width>max&&--px>18);g.fillStyle=col;g.fillText(t,540,y,max)};
   if(logo){const k=Math.min(760/logo.width,350/logo.height);g.drawImage(logo,540-logo.width*k/2,48+(350-logo.height*k)/2,logo.width*k,logo.height*k)}else scrivi('PORCO MONDO',160,110,'#FFF1D6');
@@ -349,7 +349,6 @@ async function disegnaManifesto(e){
   const dove=[e.ora?'ORE '+e.ora:'',(e.luogo||'').toUpperCase()].filter(Boolean).join('  ·  ');
   scrivi(giorno,dove?1358:1387,62,'#1B1F3B','Anton,Impact,sans-serif',860);
   if(dove)scrivi(dove,1424,42,'#1B1F3B','Anton,Impact,sans-serif',860);
-  scrivi('Vieni a vederlo con noi!',1498,34,'#FFF1D6','"DM Sans",sans-serif');
   return c;
 }
 async function manifesto(id){

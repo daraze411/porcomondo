@@ -37,6 +37,7 @@ a{color:inherit}
 .scelta b{font:400 clamp(19px,6vw,34px)/1.15 Anton,Impact,sans-serif;letter-spacing:1px;text-transform:uppercase;overflow-wrap:anywhere}
 .scelta.win{background:var(--y)}.scelta .bar{width:100%;margin-top:auto;background:var(--c)}
 .scelte.duello .scelta:first-child::after{content:'VS';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:var(--r);color:var(--c);border:3px solid var(--n);font:400 20px/40px Anton,Impact,sans-serif;z-index:1}
+.wa{display:inline-block;font-weight:700;border:2px solid var(--n);border-radius:10px;padding:8px 12px;text-decoration:none}
 .flag{width:28px;aspect-ratio:3/2;border:1px solid #1b1f3b66;border-radius:3px;vertical-align:-3px}
 .scelta .flag{width:100%;max-width:170px;border:2px solid var(--n);border-radius:6px}
 details{border-top:1px solid #1b1f3b44}
@@ -112,7 +113,9 @@ const save=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(
 
 let me=load('porcomondo.me.v1',null), code=load('porcomondo.code.v1','');
 let locandine={}, membri={}, comune={}, online=false, unsub=[], fs=null, db=null, au=null, auth=null, capo=false;
-const hm=location.hash.match(/^#invito-([a-z0-9-]{8,40})$/);if(hm){code=hm[1];save('porcomondo.code.v1',code)}
+const hm=location.hash.match(/^#invito-([a-z0-9-]{8,40})(\/sondaggi)?$/);if(hm&&hm[1]==='cineforum'){code=hm[1];save('porcomondo.code.v1',code)}
+/* la parola d'ordine è una sola: chi ne aveva un'altra la reinserisce */
+if(code!=='cineforum'){code='';me&&(me={...me,rientra:true})}
 
 /* un valore null in una modifica cancella la chiave */
 function merge(t,p){for(const k in p){const v=p[k];if(v===null)delete t[k];else if(obj(v)){if(!obj(t[k]))t[k]={};merge(t[k],v)}else t[k]=v}return t}
@@ -133,7 +136,7 @@ async function connect(){
   unsub.forEach(f=>f());unsub=[];online=false;capo=false;
   const l=load('porcomondo.local.v1',{membri:{},comune:{}});membri=l.membri;comune=l.comune;locandine=l.locandine||{};
   if(!ONLINE_HOST){capo=true;warn('Anteprima di prova: i dati restano qui e hai i comandi da organizzatore.');return render()}
-  if(!code){warn('Senza parola d\'ordine del cineforum i dati restano su questo dispositivo.');return render()}
+  if(!code){warn('Per entrare scrivi il tuo nome e la parola d\'ordine.');return render()}
   try{
     const v='https://www.gstatic.com/firebasejs/10.12.2/';
     const [a,aum,f]=await Promise.all([import(v+'firebase-app.js'),import(v+'firebase-auth.js'),import(v+'firebase-firestore.js')]);
@@ -165,12 +168,16 @@ const tendine={};
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)tendine[k]=e.target.open},true);
 const az=(a,b)=>a.localeCompare(b,'it',{sensitivity:'base'});
 const slugS=s=>slug(s);
+const invitoSond=p=>{
+  const link=location.origin+location.pathname+(code&&ONLINE_HOST?'#invito-'+code+'/sondaggi':'');
+  return {testo:`Cineforum Porco Mondo · ${p.titolo}\n${p.opz.join(' vs ')}\nVota qui:`,link};
+};
 const sondaggi=()=>Object.entries(comune.sondaggi||{}).map(([id,p])=>({id,...p,opz:Object.values(p.opzioni||{}).filter(s=>s in DATA.countries).sort(az)})).sort((a,b)=>b.creato-a.creato);
 const schede=pid=>Object.values(membri).map(m=>[m.nome,m.schede?.[pid]]).filter(x=>x[1]);
 const COL={'Europa':'#1f4e8c','Asia':'#a3241c','Africa':'#b36b00','Americhe':'#1d6b4a','Oceania':'#0f7490'};
 const col=f=>COL[f.area]||'#5b3a78';
 
-let prefill=null, view=['home'], filt={area:'',stato:'',q:'',ord:'titolo'}, mapWho='noi', armed='', msg='', vb=null, sel='', bozza={titolo:'',paesi:[]}, prog='', suggeriti=null;
+let prefill=null, view=hm&&hm[2]?['sondaggi']:['home'], filt={area:'',stato:'',q:'',ord:'titolo'}, mapWho='noi', armed='', msg='', vb=null, sel='', bozza={titolo:'',paesi:[]}, prog='', suggeriti=null;
 const dirty={};
 function go(...v){if(v[0]!=='modifica')prefill=null;view=v;armed='';msg='';sel=v[0]==='mappa'?sel:'';for(const k in dirty)delete dirty[k];$('#over').classList.remove('show');render();scrollTo(0,0)}
 const head=t=>`<div class="top"><button data-go="home" title="Torna al menù principale">‹ Menù</button><h2>${t}</h2></div>`;
@@ -341,6 +348,7 @@ sondaggi(){
     return `<div class="card"><span class="tag">${p.aperto?'Aperto':'Chiuso'}</span><h3>${esc(p.titolo)}</h3><div class="scelte${p.opz.length===2?' duello':''}">${p.opz.map(s=>{
       const v=n(s), mio=io().schede?.[p.id]===s, tag=p.aperto?'button':'div';
       return `<${tag} class="scelta${mio&&p.aperto?' on':''}${vinta(s)?' win':''}" ${p.aperto?`data-act="vota" data-p="${p.id}" data-n="${esc(s)}" title="Vota ${esc(s)}: un voto a testa, puoi cambiarlo"`:`title="${esc(s)}: risultato finale"`}>${bandiera(s)}<b>${vinta(s)?'🏆 ':mio&&p.aperto?'✓ ':''}${esc(s)}</b><span>${v.length} ${v.length===1?'voto':'voti'}</span><span class="bar"><i style="display:block;width:${sc.length?v.length/sc.length*100:0}%"></i></span><small>${esc(v.map(x=>x[0]).join(', '))}</small></${tag}>`}).join('')}</div>
+      ${p.aperto?`<p class="row" style="justify-content:center"><button data-act="condividi" data-p="${p.id}" title="Manda il sondaggio agli altri">📣 Condividi sondaggio</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(invitoSond(p).testo+' '+invitoSond(p).link)}" target="_blank" rel="noopener" title="Apri WhatsApp con il messaggio pronto">Invia su WhatsApp</a><span id="sh-${p.id}" style="flex-basis:100%;text-align:center"></span></p>`:''}
       <h3>Film candidati</h3>${p.opz.map(s=>{
       const l=films.filter(f=>f.stato===s), k=p.id+'|'+s, open=tendine[k]??!!(capo&&vinta(s));
       return `<details data-k="${esc(k)}" ${open?'open':''}><summary title="Mostra o nascondi i film di ${esc(s)}">${bandiera(s)} ${esc(s)} · ${l.length} film</summary>${l.map(f=>`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</b>${vinta(s)&&capo?` <button data-act="programma" data-id="${f.id}" title="Metti in calendario questo film">Programma</button>`:''}${info(f)}</div>`).join('')}</details>`}).join('')}${fonte()}
@@ -376,7 +384,7 @@ stats(){
   return head('Le tue statistiche')+(mv.length||Object.keys(io().voti||{}).length?`<div class="card"><table><tr><th>Continente</th><th>Film</th><th>Paesi</th><th>su</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}<tr class="tot"><td>Totale</td><td>${sum(1)}</td><td>${sum(2)}</td><td>${sum(3)}</td></tr></table>
   <p>Voti dati: ${Object.keys(io().voti||{}).length} · Commenti: ${Object.keys(io().commenti||{}).length}</p>
   ${armed==='reset'?'<p>Azzerare tutte le statistiche? Non si può annullare, a meno che tu non abbia un codice di salvataggio.</p><button data-act="reset" title="Cancella i tuoi visti e voti">Sì, azzera</button> <button data-go="stats" title="Non cancellare">Annulla</button>':'<button data-act="chiedireset" title="Cancella i tuoi visti e voti">Azzera statistiche</button>'}</div>`:'<div class="card">Le tue statistiche compariranno qui dopo il primo film segnato.</div>')+
-  `<div class="card just"><h3>Salva i tuoi progressi</h3><p><b>Perché te lo chiediamo.</b> Con il codice di salvataggio ritrovi i tuoi film visti e i tuoi voti anche se cambi telefono o browser.</p><p><b>Tienilo da parte:</b> nelle prossime versioni il codice potrà sbloccare ricompense speciali, e chi ha visto più film partirà avvantaggiato.</p>
+  `<div class="card just"><h3>Salva i tuoi progressi</h3><p><b>Perché te lo chiediamo.</b> I tuoi film visti e i tuoi voti si salvano già da soli col tuo nome: il codice è una copia di scorta, per ripristinarli se qualcosa va storto.</p><p><b>Tienilo da parte:</b> nelle prossime versioni il codice potrà sbloccare ricompense speciali, e chi ha visto più film partirà avvantaggiato.</p>
   <textarea id="code" readonly title="Il tuo codice">${c}</textarea><div class="row"><button data-act="copia" title="Copia il codice">Copia codice</button>${navigator.share?'<button data-act="share" title="Condividi il codice">Condividi…</button>':''}<a href="https://wa.me/?text=${encodeURIComponent('Porco Mondo, il mio codice di salvataggio: '+c)}" target="_blank" rel="noopener" title="Invia il codice su WhatsApp">Invia su WhatsApp</a></div>
   <p>Consiglio: salvalo su Google Keep, in una nota del telefono o mandalo a te stesso. Il codice cambia quando segni film o voti: aggiornalo ogni tanto.</p>
   <h3>Hai già un codice?</h3><input id="in" placeholder="Incolla qui il codice che inizia con PMC1-" title="Incolla il codice"><p>Caricandolo, i tuoi visti e voti vengono sostituiti da quelli del codice.</p><button data-act="carica" title="Ripristina dal codice">Carica codice</button> <p id="msg">${esc(msg)}</p></div>`;
@@ -389,13 +397,13 @@ opz(){
 
 function form(back){
   return `<div class="card"><label>Il tuo nome<input id="nome" maxlength="30" value="${esc(me?.nome||'')}" title="Usa sempre lo stesso nome su tutti i dispositivi"></label>
-  <label>Parola d'ordine del cineforum<input id="gcode" maxlength="40" value="${esc(code)}" placeholder="almeno 8 caratteri" title="Uguale per tutti: la sceglie l'organizzatore" autocapitalize="off"></label>
-  <p class="meta">È una sola, uguale per tutto il gruppo: serve a vedere lo stesso calendario, gli stessi sondaggi e gli stessi voti, e tiene fuori gli estranei. Il nome invece è il tuo.</p><button data-act="entra" title="Salva ed entra">${back?'Salva':'Entra'}</button> <span>${esc(msg)}</span></div>`;
+  <label>Parola d'ordine del cineforum<input id="gcode" maxlength="40" value="${esc(code)}" placeholder="Chiedila all'organizzatore" title="Uguale per tutti" autocapitalize="off"></label>
+  <p class="meta">È una sola, uguale per tutto il gruppo: serve a entrare nel cineforum. Il nome invece è il tuo.</p><p class="meta"><b>Non devi salvare niente:</b> film visti, voti e commenti si salvano da soli col tuo nome. Su un altro telefono scrivi lo stesso nome e li ritrovi.</p><button data-act="entra" title="Salva ed entra">${back?'Salva':'Entra'}</button> <span>${esc(msg)}</span></div>`;
 }
 function render(){
   rifai();
   const y=scrollY;
-  app.innerHTML=me?V[view[0]](view.slice(1)):`${PIG}<h1>PORCO MONDO</h1>${form(false)}`;
+  app.innerHTML=me&&!me.rientra?V[view[0]](view.slice(1)):`${PIG}<h1>PORCO MONDO</h1>${form(false)}`;
   /* rimette ciò che si sta scrivendo quando arrivano dati dagli altri */
   for(const id in dirty){const e=document.getElementById(id);if(e)e.value=dirty[id]}
   scrollTo(0,y);
@@ -505,6 +513,12 @@ const A={
   zona:d=>{vb=null;const z=MAP.zoom[d.n];setVb(...z)},
   zoom:d=>zoom(+d.n),
   google:async()=>{try{await au.signInWithPopup(auth,new au.GoogleAuthProvider());msg='';connect()}catch(e){msg='Accesso non riuscito: controlla che Google sia attivato in Firebase.';render()}},
+  condividi:d=>{
+    const p=sondaggi().find(x=>x.id===d.p);if(!p)return;
+    const {testo,link}=invitoSond(p), tutto=testo+' '+link, dire=t=>{const e=document.getElementById('sh-'+d.p);if(e)e.textContent=t};
+    const copia=()=>{const no=()=>dire('Copia non disponibile qui: usa Invia su WhatsApp.');try{navigator.clipboard.writeText(tutto).then(()=>dire('Messaggio copiato: incollalo nella chat del gruppo.'),no)}catch(e){no()}};
+    if(navigator.share)navigator.share({text:testo,url:link}).catch(e=>{if(e.name!=='AbortError')copia()});else copia();
+  },
   invito:()=>{const t=$('#inv');navigator.clipboard?.writeText(t.value).catch(()=>t.select())},
   chiedireset:()=>{armed='reset';render()},
   reset:()=>{armed=false;const n=k=>Object.fromEntries(Object.keys(io()[k]||{}).map(i=>[i,null]));mine({visti:n('visti'),voti:n('voti')})},
@@ -519,9 +533,10 @@ const A={
   entra:()=>{
     const n=$('#nome').value.trim(), c=slug($('#gcode').value);
     if(!slug(n)){msg='Scrivi il tuo nome.';return render()}
-    if(c&&c.length<8){msg='Il codice del gruppo deve avere almeno 8 caratteri.';return render()}
+    if(c!=='cineforum'){msg='Parola d\'ordine sbagliata.';return render()}
+    const primo=!me||me.rientra;
     me={id:slug(n),nome:n};code=c;save('porcomondo.me.v1',me);save('porcomondo.code.v1',code);
-    msg='';view=['home'];connect();
+    msg='';view=primo&&hm&&hm[2]?['sondaggi']:['home'];connect();
   }
 };
 document.addEventListener('click',e=>{

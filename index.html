@@ -498,7 +498,7 @@ proposte(){
   <label>Titolo del film o dell'idea<input id="p-titolo" maxlength="120" title="Titolo"></label><label>Nazione (se è un film)<select id="p-stato" title="Facoltativa">${opzNazioni('','Non so / non serve')}</select></label>
   <label>Due parole in più<textarea id="p-testo" maxlength="600" title="Facoltativo"></textarea></label><button data-act="proponi" title="La vedranno tutti">Invia</button> <span>${esc(msg)}</span></div>`+
   (l.map(p=>`<div class="card"><span class="tag">${p.tipo==='film'?'Film':'Idea'}</span><b>${esc(p.titolo)}</b> <span class="meta">${esc(p.stato||'')} · ${esc(p.chi)}</span><div>${esc(p.testo||'')}</div><div class="row">
-  ${capo&&p.tipo==='film'?`<button data-act="accogli" data-m="${p.m}" data-id="${p.id}" title="Precompila il modulo per aggiungerlo">Aggiungi alla lista</button>`:''}${capo||p.m===me.id?`<button data-act="cancprop" data-m="${p.m}" data-id="${p.id}" title="Cancella la proposta">${armed===p.id?'Tocca di nuovo per cancellare':'Cancella'}</button>`:''}</div></div>`).join('')||'<p>Nessuna proposta in attesa.</p>');
+  ${capo&&p.tipo==='film'?`<button data-act="accogli" data-m="${p.m}" data-id="${p.id}" title="Precompila il modulo per aggiungerlo">Aggiungi alla lista</button><button data-act="gia" data-id="${p.id}" title="Il film è già nella lista: sposta la proposta tra le accettate">✓ Già in lista</button>`:''}${capo||p.m===me.id?`<button data-act="cancprop" data-m="${p.m}" data-id="${p.id}" title="Cancella la proposta">${armed===p.id?'Tocca di nuovo per cancellare':'Cancella'}</button>`:''}</div>${capo&&armed==='g'+p.id?`<label>Quale film della lista è?<select id="g-${p.id}" title="Scegli il film corrispondente"><option value="">Scegli…</option>${films.filter(f=>!p.stato||f.stato===p.stato).sort((a,b)=>a.titolo.localeCompare(b.titolo,'it')).map(f=>`<option value="${f.id}">${esc(f.titolo)} · ${esc(f.stato)}</option>`).join('')}</select></label><button data-act="segna" data-m="${p.m}" data-id="${p.id}" title="Sposta tra le proposte accettate">Conferma</button>`:''}</div>`).join('')||'<p>Nessuna proposta in attesa.</p>');
 },
 calendario(){
   const fu=futuri(), pa=passati();
@@ -650,6 +650,8 @@ const A={
     for(const k in dirty)delete dirty[k];msg='Inviata.';mine({proposte:{[nuovoId()]:p}});render();
   },
   sottoprop:d=>go('proposte',d.s),
+  gia:d=>{armed='g'+d.id;render()},
+  segna:d=>{const f=$('#g-'+d.id).value;if(!f)return;armed='';delete dirty['g-'+d.id];write(['membri',d.m],{proposte:{[d.id]:{accettata:f}}});render()},
   accogli:d=>{const p=membri[d.m].proposte[d.id];prefill={titolo:p.titolo,stato:p.stato,prop:{m:d.m,id:d.id}};go('modifica')},
   cancprop:d=>{if(armed!==d.id){armed=d.id;return render()}armed='';write(['membri',d.m],{proposte:{[d.id]:null}})},
   visto:d=>{mine({visti:{[d.id]:io().visti?.[d.id]?null:true}});if(view[0]==='videoteca'&&$('#over').classList.contains('show'))A.apri(d)},

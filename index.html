@@ -217,6 +217,10 @@ const invitoSond=p=>{
   const link=location.origin+location.pathname+(code&&ONLINE_HOST?'#invito-'+code+'/sondaggi':'');
   return {testo:`Cineforum Porco Mondo · ${p.titolo}\n${p.opz.map(s=>nomeOpz(p,s)).join(' vs ')}\nVota qui:`,link};
 };
+/* proposte: diventano accettate appena il film è nella lista */
+const tutteProposte=()=>Object.entries(membri).flatMap(([m,x])=>Object.entries(x.proposte||{}).map(([id,p])=>({...p,id,m,chi:x.nome}))).sort((a,b)=>b.ts-a.ts);
+const filmAccettato=p=>p.tipo==='idea'?null:byId[p.accettata]||films.find(f=>slug(f.titolo)===slug(p.titolo)&&(!p.stato||f.stato===p.stato));
+const inAttesa=()=>tutteProposte().filter(p=>p.tipo!=='candidato'&&!filmAccettato(p));
 /* due tipi di sondaggio: sulle nazioni, poi sui film del paese scelto (con le proposte di tutti) */
 const candidati=pid=>Object.entries(membri).flatMap(([m,x])=>Object.entries(x.proposte||{}).filter(([,p])=>p.tipo==='candidato'&&p.sond===pid).map(([id,p])=>({id,m,chi:x.nome,titolo:p.titolo,stato:p.stato})));
 const filmCand=c=>({id:c.id,titolo:c.titolo,stato:c.stato,anno:0,regia:'',dove:'',nota:'',area:DATA.countries[c.stato],cand:true});
@@ -447,7 +451,7 @@ home(){
   ${boxInstalla()}
   <button class="big" data-go="calendario" title="Prossimi appuntamenti e film visti insieme">Calendario<small>${futuri().length} in programma · ${passati().length} visti insieme</small></button>
   <button class="big" data-go="sondaggi" title="Vota le nazioni e i film">Sondaggi<small>${daVotare?'Manca il tuo voto!':aperti.length?'Hai votato':'Nessun sondaggio aperto'}</small></button>
-  <button class="big" data-go="proposte" title="Proponi un film o un'idea">Proposte<small>Film fuori lista e idee</small></button>
+  <button class="big" data-go="proposte" title="Proponi un film o un'idea">Proposte<small>${capo&&inAttesa().length?'🔔 '+inAttesa().length+' in attesa':'Film fuori lista e idee'}</small></button>
   <button class="big" data-go="videoteca" title="Lo scaffale di tutti i film">La videoteca<small>${films.length} DVD sugli scaffali</small></button>
   <button class="big" data-go="mappa" title="Mappa dei paesi visti">Il giro del mondo<small>La mappa dei paesi completati</small></button>
   <button class="big" data-go="suggerimenti" title="Idee a caso per il prossimo film">Suggerimenti<small>Idee pescate a sorte</small></button>
@@ -487,12 +491,14 @@ modifica([id]){
   ${!id&&via.length?`<div class="card"><h3>Film eliminati</h3>${via.map(x=>`<p>${esc(x.titolo)} <button data-act="ripristina" data-id="${x.id}" title="Rimettilo nella lista">Ripristina</button></p>`).join('')}</div>`:''}`;
 },
 proposte(){
-  const l=Object.entries(membri).flatMap(([m,x])=>Object.entries(x.proposte||{}).filter(([,p])=>p.tipo!=='candidato').map(([id,p])=>({...p,id,m,chi:x.nome}))).sort((a,b)=>b.ts-a.ts);
-  return head('Proposte')+`<div class="card"><label>Che cosa proponi?<select id="p-tipo" title="Un film o un'idea"><option value="film">Un film che non è in lista</option><option value="idea">Un'idea in generale</option></select></label>
+  const ok=view[1]==='accettate', attesa=inAttesa(), prese=tutteProposte().filter(filmAccettato), l=ok?prese:attesa;
+  const menu=`<div class="row" style="margin-bottom:12px"><button data-act="sottoprop" data-s="" aria-pressed="${!ok}" class="${ok?'':'on'}" title="Le proposte ancora da valutare">In attesa (${attesa.length})</button><button data-act="sottoprop" data-s="accettate" aria-pressed="${ok}" class="${ok?'on':''}" title="I film proposti che sono entrati in lista">Proposte accettate (${prese.length})</button></div>`;
+  if(ok)return head('Proposte')+menu+(l.map(p=>`<div class="card"><span class="tag">Film</span><b>${esc(p.titolo)}</b> <span class="meta">${esc(p.stato||'')} · ${esc(p.chi)}</span><div>${esc(p.testo||'')}</div><div class="row"><button data-go="film" data-id="${filmAccettato(p).id}" title="Apri la scheda del film">Scheda</button>${capo?`<button data-act="cancprop" data-m="${p.m}" data-id="${p.id}" title="Cancella la proposta">${armed===p.id?'Tocca di nuovo per cancellare':'Cancella'}</button>`:''}</div></div>`).join('')||'<p>Ancora nessuna proposta accettata.</p>');
+  return head('Proposte')+menu+`<div class="card"><label>Che cosa proponi?<select id="p-tipo" title="Un film o un'idea"><option value="film">Un film che non è in lista</option><option value="idea">Un'idea in generale</option></select></label>
   <label>Titolo del film o dell'idea<input id="p-titolo" maxlength="120" title="Titolo"></label><label>Nazione (se è un film)<select id="p-stato" title="Facoltativa">${opzNazioni('','Non so / non serve')}</select></label>
   <label>Due parole in più<textarea id="p-testo" maxlength="600" title="Facoltativo"></textarea></label><button data-act="proponi" title="La vedranno tutti">Invia</button> <span>${esc(msg)}</span></div>`+
   (l.map(p=>`<div class="card"><span class="tag">${p.tipo==='film'?'Film':'Idea'}</span><b>${esc(p.titolo)}</b> <span class="meta">${esc(p.stato||'')} · ${esc(p.chi)}</span><div>${esc(p.testo||'')}</div><div class="row">
-  ${capo&&p.tipo==='film'?`<button data-act="accogli" data-m="${p.m}" data-id="${p.id}" title="Precompila il modulo per aggiungerlo">Aggiungi alla lista</button>`:''}${capo||p.m===me.id?`<button data-act="cancprop" data-m="${p.m}" data-id="${p.id}" title="Cancella la proposta">${armed===p.id?'Tocca di nuovo per cancellare':'Cancella'}</button>`:''}</div></div>`).join('')||'<p>Ancora nessuna proposta.</p>');
+  ${capo&&p.tipo==='film'?`<button data-act="accogli" data-m="${p.m}" data-id="${p.id}" title="Precompila il modulo per aggiungerlo">Aggiungi alla lista</button>`:''}${capo||p.m===me.id?`<button data-act="cancprop" data-m="${p.m}" data-id="${p.id}" title="Cancella la proposta">${armed===p.id?'Tocca di nuovo per cancellare':'Cancella'}</button>`:''}</div></div>`).join('')||'<p>Nessuna proposta in attesa.</p>');
 },
 calendario(){
   const fu=futuri(), pa=passati();
@@ -634,7 +640,7 @@ const A={
   salvafilm:d=>{
     const v=k=>$('#f-'+k).value.trim(), f={titolo:v('titolo'),stato:v('stato'),anno:+v('anno')||0,regia:v('regia'),dove:v('dove'),nota:v('nota'),cast:v('cast'),trama:v('trama')};
     if(!f.titolo||!f.stato){msg='Servono almeno titolo e nazione.';return render()}
-    const id=d.id||nuovoId();shared({aggiunti:{[id]:f}});prefill=null;go('film',id);
+    const id=d.id||nuovoId();shared({aggiunti:{[id]:f}});if(prefill?.prop)write(['membri',prefill.prop.m],{proposte:{[prefill.prop.id]:{accettata:id}}});prefill=null;go('film',id);
   },
   rimuovi:d=>{if(armed!=='r'+d.id){armed='r'+d.id;return $('#over').classList.contains('show')?A.apri(d):render()}shared({rimossi:{[d.id]:true}});go('videoteca')},
   ripristina:d=>shared({rimossi:{[d.id]:null}}),
@@ -643,7 +649,8 @@ const A={
     if(!p.titolo){msg='Scrivi almeno il titolo.';return render()}
     for(const k in dirty)delete dirty[k];msg='Inviata.';mine({proposte:{[nuovoId()]:p}});render();
   },
-  accogli:d=>{const p=membri[d.m].proposte[d.id];prefill={titolo:p.titolo,stato:p.stato};go('modifica')},
+  sottoprop:d=>go('proposte',d.s),
+  accogli:d=>{const p=membri[d.m].proposte[d.id];prefill={titolo:p.titolo,stato:p.stato,prop:{m:d.m,id:d.id}};go('modifica')},
   cancprop:d=>{if(armed!==d.id){armed=d.id;return render()}armed='';write(['membri',d.m],{proposte:{[d.id]:null}})},
   visto:d=>{mine({visti:{[d.id]:io().visti?.[d.id]?null:true}});if(view[0]==='videoteca'&&$('#over').classList.contains('show'))A.apri(d)},
   voto:d=>mine({voti:{[d.id]:io().voti?.[d.id]===+d.n?null:+d.n}}),

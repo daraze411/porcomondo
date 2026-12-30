@@ -239,7 +239,7 @@ const col=f=>COL[f.area]||'#5b3a78';
 
 let prefill=null, view=hm&&hm[2]?['sondaggi']:['home'], filt={area:'',stato:'',q:'',ord:'titolo'}, mapWho='noi', armed='', msg='', vb=null, sel='', bozza={titolo:'',paesi:[]}, prog='', suggeriti=null, esito={p:'',t:''};
 const dirty={};
-function go(...v){if(v[0]!=='modifica')prefill=null;view=v;armed='';msg='';sel=v[0]==='mappa'?sel:'';for(const k in dirty)delete dirty[k];$('#over').classList.remove('show');render();scrollTo(0,0)}
+function go(...v){if(JSON.stringify(v)!==JSON.stringify(view))history[history.state?.over?'replaceState':'pushState']({v},'');if(v[0]!=='modifica')prefill=null;view=v;armed='';msg='';sel=v[0]==='mappa'?sel:'';for(const k in dirty)delete dirty[k];$('#over').classList.remove('show');render();scrollTo(0,0)}
 const head=t=>`<div class="top"><button data-go="home" title="Torna al menù principale">‹ Menù</button><h2>${t}</h2></div>`;
 
 const PIG=`<svg viewBox="60 20 480 520" width="190" style="display:block;margin:6px auto" role="img" aria-label="Maiale mappamondo con occhialini 3D"><g stroke="#1B1F3B" stroke-width="10" stroke-linejoin="round" fill="#F29C9C"><path d="M118 184C78 120 78 56 104 26c56 8 110 40 134 74Z"/><path d="M482 184c40-64 40-128 14-158-56 8-110 40-134 74Z"/></g><circle cx="300" cy="294" r="226" fill="#F6B0AC" stroke="#1B1F3B" stroke-width="10"/><g fill="#E58488"><path d="M150 134c40-34 100-42 112-18 8 24-36 30-30 54s-42 28-62 8-36-22-20-44ZM420 390c26-20 72-26 90-44-2 48-32 98-76 128-22-8-2-34-20-50-12-14-10-24 6-34ZM92 320c30-10 60 6 64 34s34 34 26 64-42 10-60-18-38-70-30-80Z"/></g><g stroke="#1B1F3B" stroke-width="9"><path d="M126 188h348v84q0 18-20 18H346c-20 0-20-32-46-32s-26 32-46 32H146q-20 0-20-18Z" fill="#FFF1D6"/><rect x="150" y="208" width="116" height="62" rx="12" fill="#D7372F"/><rect x="334" y="208" width="116" height="62" rx="12" fill="#2597B5"/></g><ellipse cx="300" cy="366" rx="108" ry="76" fill="#F29C9C" stroke="#1B1F3B" stroke-width="10"/><ellipse cx="262" cy="366" rx="18" ry="29" fill="#1B1F3B"/><ellipse cx="338" cy="366" rx="18" ry="29" fill="#1B1F3B"/><path d="M238 462q62 28 128-14" fill="none" stroke="#1B1F3B" stroke-width="10" stroke-linecap="round"/></svg>`;
@@ -749,6 +749,30 @@ document.addEventListener('click',e=>{
   if(t.dataset.act)A[t.dataset.act](t.dataset);
   else{go(...[t.dataset.go,t.dataset.id].filter(Boolean));annuncia()}
 });
+/* tasto Indietro del telefono: chiude la finestra aperta o torna alla schermata di prima; dalla home chiede conferma */
+if(!history.state?.v&&!history.state?.base)history.replaceState({base:1},'');
+document.addEventListener('click',()=>{
+  if(!history.state?.base||$('#over').dataset.esci)return;
+  history.pushState({v:['home']},'');if(view[0]!=='home')history.pushState({v:view},'');
+},true);
+const chiudiSopra=()=>{const o=$('#over');delete o.dataset.dvd;delete o.dataset.esci;o.classList.remove('show')};
+new MutationObserver(()=>{
+  const o=$('#over'),aperta=o.classList.contains('show');
+  if(aperta){if(!o.dataset.esci&&history.state?.v&&!history.state.over)history.pushState({...history.state,over:1},'')}
+  else if(history.state?.over)history.back();
+}).observe($('#over'),{attributes:true,attributeFilter:['class']});
+addEventListener('popstate',e=>{
+  const s=e.state,o=$('#over'),aperta=o.classList.contains('show');
+  if(o.dataset.esci)chiudiSopra();
+  else if(aperta&&!s?.over){chiudiSopra();if(view[0]==='videoteca'&&s?.v?.[0]==='videoteca'){$('#res').innerHTML=scaffale();return}}
+  if(s?.base){
+    o.dataset.esci=1;
+    o.innerHTML=`<div class="card" style="max-width:340px;color:var(--n)"><h2>Vuoi uscire?</h2><p style="font-size:18px">Premi ancora <b>Indietro</b> per uscire da Porco Mondo.</p><button data-act="resta" title="Rimani nell'app">Resta qui</button></div>`;
+    o.classList.add('show');return;
+  }
+  if(s?.v&&JSON.stringify(s.v)!==JSON.stringify(view)){view=s.v;armed='';msg='';for(const k in dirty)delete dirty[k];render();scrollTo(0,0)}
+});
+A.resta=()=>{chiudiSopra();history.pushState({v:['home']},'');view=['home'];render()};
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]'))e.target.click()});
 document.addEventListener('input',e=>{
   const t=e.target;if(!t.id||!t.closest('#app'))return;

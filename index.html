@@ -61,8 +61,9 @@ svg.map{display:block;width:100%;height:min(62vh,520px);background:#2597B5;borde
 svg.map path,svg.map circle{fill:var(--c);stroke:var(--n);stroke-width:.7;vector-effect:non-scaling-stroke;cursor:pointer}
 svg.map .rest{fill:#d8cbb0;cursor:default}
 svg.map .none{fill:#b9ad95}
-svg.map .seen{fill:var(--r)}
-svg.map .sel{fill:var(--y)}
+svg.map .seen{fill:#2E9E55}
+svg.map .poll{fill:var(--y)}
+svg.map .sel{stroke:var(--r);stroke-width:3}
 .shelf{display:flex;flex-wrap:wrap;gap:22px 3px;align-items:flex-end;background:#3a2316;border:6px solid #8a5a32;border-radius:8px;padding:12px 10px 16px}
 .shelf .dvd{width:36px;height:196px;padding:6px 0;border:0;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:inset 3px 0 0 #ffffff55,inset -3px 0 0 #00000055,0 8px 0 #8a5a32;color:var(--c);overflow:visible}
 .dvd b{font-size:9px;letter-spacing:.5px;border:1px solid currentColor;border-radius:8px;padding:0 3px}
@@ -532,14 +533,16 @@ suggerimenti(){
 },
 mappa(){
   const set=paesi(mapWho==='noi'?insieme:visto), has=paesi(()=>true);
-  const cls=s=>(set.has(s)?'seen':has.has(s)?'':'none')+(s===sel?' sel':'');
-  const shapes=Object.entries(MAP.c).map(([s,[d,p,small]])=>{const a=`data-paese="${esc(s)}" class="${cls(s)}"`,t=`<title>${esc(s)}${set.has(s)?' (visto)':''}</title>`;return (d?`<path ${a} d="${d}">${t}</path>`:'')+(small?`<circle ${a} cx="${p[0]}" cy="${p[1]}" r="3">${t}</circle>`:'')}).join('');
+  const inGara=new Set(sondaggi().filter(p=>p.aperto).flatMap(p=>p.tipo==='film'?[p.paese]:p.opz));
+  const cls=s=>(inGara.has(s)?'poll':set.has(s)?'seen':has.has(s)?'':'none')+(s===sel?' sel':'');
+  const shapes=Object.entries(MAP.c).map(([s,[d,p,small]])=>{const a=`data-paese="${esc(s)}" class="${cls(s)}"`,t=`<title>${esc(s)}${inGara.has(s)?' (in sondaggio)':set.has(s)?' (visitato)':''}</title>`;return (d?`<path ${a} d="${d}">${t}</path>`:'')+(small?`<circle ${a} cx="${p[0]}" cy="${p[1]}" r="3">${t}</circle>`:'')}).join('');
   const n=films.filter(f=>f.stato===sel).length;
   return head('Il giro del mondo')+`<div class="row"><button data-act="who" data-n="noi" class="${mapWho==='noi'?'on':''}" title="Paesi dei film visti insieme">Il cineforum</button><button data-act="who" data-n="io" class="${mapWho==='io'?'on':''}" title="Paesi dei film che hai visto tu">Io</button></div>
   <p class="row">${Object.keys(MAP.zoom).map(z=>`<button data-act="zona" data-n="${z}" title="Ingrandisci: ${z}">${z}</button>`).join('')}</p>
   <p><select id="trova" title="Trova una nazione sulla mappa"><option value="">Trova una nazione…</option>${[...stati].sort(az).map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('')}</select></p>
   <svg class="map" id="map" viewBox="${(vb||MAP.zoom.Mondo).join(' ')}"><path class="rest" d="${MAP.rest}"/>${shapes}</svg>
-  <div class="row" style="margin-top:8px"><button data-act="zoom" data-n="0.6" title="Ingrandisci">＋</button><button data-act="zoom" data-n="1.67" title="Rimpicciolisci">－</button><span>Trascina e pizzica. Rosso: visto.</span></div>
+  <div class="row" style="margin-top:8px"><button data-act="zoom" data-n="0.6" title="Ingrandisci">＋</button><button data-act="zoom" data-n="1.67" title="Rimpicciolisci">－</button><span>Trascina e pizzica.</span></div>
+  <div class="row"><span title="Paesi con almeno un film visto">🟩 Visitato</span><span title="Paesi in un sondaggio aperto">🟨 In sondaggio</span></div>
   ${sel?`<div class="card"><h3>${bandiera(sel)} ${esc(sel)} · ${n} film</h3>${films.filter(f=>f.stato===sel).map(f=>`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</b>${info(f)}</div>`).join('')||'<p>Nessun film in lista per questa nazione.</p>'}<button data-go="paese" data-id="${esc(sel)}" title="Vedi i film di questa nazione, per segnarli come visti">Apri</button>${n?fonte():''}</div>`:''}
   ${AREE.map(a=>{const l=ufficiali.filter(s=>DATA.countries[s]===a),k=l.filter(s=>set.has(s)).length;return `<div class="card"><b>${a}</b> ${k} / ${l.length}<div class="bar"><i style="width:${k/l.length*100}%"></i></div></div>`}).join('')}`;
 },

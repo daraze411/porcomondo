@@ -78,8 +78,10 @@ th:first-child,td:first-child{text-align:left}
 tr.tot{font-weight:700;background:var(--p)}
 .just{text-align:justify;hyphens:auto}
 #banner{background:var(--y);color:var(--n);text-align:center;padding:6px 10px;font-size:14px;font-weight:700}
-#over{position:fixed;inset:0;background:#1b1f3bf2;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9;overflow:auto}
+#over{position:fixed;inset:0;background:#1b1f3bf2;display:none;justify-content:center;text-align:center;padding:24px;z-index:9;overflow:auto}
 #over.show{display:flex}
+#over>div{margin:auto}
+.scheda{text-align:left}.scheda .info img{width:110px}
 #over h1{animation:pop .7s cubic-bezier(.2,2,.4,1)}
 #over .spin{font:400 34px Anton,Impact,sans-serif;min-height:100px}
 .conf{position:fixed;top:-20px;width:10px;height:16px;z-index:10;animation:fall 2.6s linear forwards;pointer-events:none}
@@ -375,7 +377,7 @@ mappa(){
   <p><select id="trova" title="Trova una nazione sulla mappa"><option value="">Trova una nazione…</option>${[...stati].sort(az).map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('')}</select></p>
   <svg class="map" id="map" viewBox="${(vb||MAP.zoom.Mondo).join(' ')}"><path class="rest" d="${MAP.rest}"/>${shapes}</svg>
   <div class="row" style="margin-top:8px"><button data-act="zoom" data-n="0.6" title="Ingrandisci">＋</button><button data-act="zoom" data-n="1.67" title="Rimpicciolisci">－</button><span>Trascina e pizzica. Rosso: visto.</span></div>
-  ${sel?`<div class="card"><b>${esc(sel)}</b> · ${n} film in lista <button data-go="paese" data-id="${esc(sel)}" title="Vedi i film di questa nazione">Apri</button></div>`:''}
+  ${sel?`<div class="card"><h3>${bandiera(sel)} ${esc(sel)} · ${n} film</h3>${films.filter(f=>f.stato===sel).map(f=>`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</b>${info(f)}</div>`).join('')||'<p>Nessun film in lista per questa nazione.</p>'}<button data-go="paese" data-id="${esc(sel)}" title="Vedi i film di questa nazione, per segnarli come visti">Apri</button>${n?fonte():''}</div>`:''}
   ${AREE.map(a=>{const l=ufficiali.filter(s=>DATA.countries[s]===a),k=l.filter(s=>set.has(s)).length;return `<div class="card"><b>${a}</b> ${k} / ${l.length}<div class="bar"><i style="width:${k/l.length*100}%"></i></div></div>`}).join('')}`;
 },
 voti(){
@@ -412,9 +414,12 @@ function render(){
   /* rimette ciò che si sta scrivendo quando arrivano dati dagli altri */
   for(const id in dirty){const e=document.getElementById(id);if(e)e.value=dirty[id]}
   scrollTo(0,y);
+  /* la scheda TMDB arriva dopo: aggiorna anche il DVD aperto */
+  const o=$('#over'),k=o.dataset.dvd;
+  if(k&&o.classList.contains('show')){const t=o.scrollTop;byId[k]?A.apri({id:k}):o.classList.remove('show');o.scrollTop=t}
 }
 function party(title,big,sub){
-  const o=$('#over');o.innerHTML=`<div><div style="letter-spacing:6px;font-weight:700">${title}</div><h1>${esc(big)}</h1><p style="font-size:20px">${esc(sub)}</p><button data-act="chiudiover" title="Torna indietro">‹ Indietro</button></div>`;
+  const o=$('#over');delete o.dataset.dvd;o.innerHTML=`<div><div style="letter-spacing:6px;font-weight:700">${title}</div><h1>${esc(big)}</h1><p style="font-size:20px">${esc(sub)}</p><button data-act="chiudiover" title="Torna indietro">‹ Indietro</button></div>`;
   o.classList.add('show');
   for(let i=0;i<70;i++){const c=document.createElement('i');c.className='conf';c.style.cssText=`left:${Math.random()*100}vw;background:${['#FFF1D6','#F2B632','#2597B5','#F6B0AC'][i%4]};animation-delay:${Math.random()*.8}s`;document.body.append(c);setTimeout(()=>c.remove(),3800)}
 }
@@ -489,8 +494,8 @@ const A={
   voto:d=>mine({voti:{[d.id]:io().voti?.[d.id]===+d.n?null:+d.n}}),
   comm:d=>{const k='c-'+d.id,t=$('#'+k).value.trim();delete dirty[k];mine({commenti:{[d.id]:t||null}})},
   apri:d=>{const f=byId[d.id],o=$('#over');o.innerHTML=`<div style="max-width:420px;width:100%"><div style="background:${col(f)};border-radius:6px 14px 14px 6px;border-left:14px solid #0006;padding:22px 16px"><div class="meta">${esc(f.stato)} · ${f.anno}</div><h2 style="font-size:40px">${esc(f.titolo)}</h2><p>di ${esc(f.regia)}</p>${f.dove?`<p class="meta">Dove: ${esc(f.dove)}</p>`:''}</div>
-    <p class="row" style="justify-content:center"><button data-act="chiudiover" title="Rimetti il DVD a posto">‹ Indietro</button><button data-act="visto" data-id="${f.id}" title="Segna se l'hai visto per conto tuo">${visto(f)?'✓ Visto da me':'L\'ho visto'}</button><button data-go="film" data-id="${f.id}" title="Voti, commenti e note">Scheda</button></p>${gestione(f)}</div>`;o.classList.add('show')},
-  chiudiover:()=>{$('#over').classList.remove('show');if(view[0]==='videoteca')$('#res').innerHTML=scaffale()},
+    <p class="row" style="justify-content:center"><button data-act="chiudiover" title="Rimetti il DVD a posto">‹ Indietro</button><button data-act="visto" data-id="${f.id}" title="Segna se l'hai visto per conto tuo">${visto(f)?'✓ Visto da me':'L\'ho visto'}</button><button data-go="film" data-id="${f.id}" title="Voti, commenti e note">Scheda</button></p><div class="card scheda">${info(f)}${fonte()}</div>${gestione(f)}</div>`;o.dataset.dvd=f.id;o.classList.add('show')},
+  chiudiover:()=>{delete $('#over').dataset.dvd;$('#over').classList.remove('show');if(view[0]==='videoteca')$('#res').innerHTML=scaffale()},
   ord:d=>{filt.ord=d.n;render()},
   programma:d=>{prog=d.id;go('calendario')},
   aggiungi:()=>{

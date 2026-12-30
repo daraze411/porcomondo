@@ -215,14 +215,22 @@ const az=(a,b)=>a.localeCompare(b,'it',{sensitivity:'base'});
 const slugS=s=>slug(s);
 const invitoSond=p=>{
   const link=location.origin+location.pathname+(code&&ONLINE_HOST?'#invito-'+code+'/sondaggi':'');
-  return {testo:`Cineforum Porco Mondo · ${p.titolo}\n${p.opz.join(' vs ')}\nVota qui:`,link};
+  return {testo:`Cineforum Porco Mondo · ${p.titolo}\n${p.opz.map(s=>nomeOpz(p,s)).join(' vs ')}\nVota qui:`,link};
 };
-const sondaggi=()=>Object.entries(comune.sondaggi||{}).map(([id,p])=>({id,...p,opz:Object.values(p.opzioni||{}).filter(s=>s in DATA.countries).sort(az)})).sort((a,b)=>b.creato-a.creato);
+/* due tipi di sondaggio: sulle nazioni, poi sui film del paese scelto (con le proposte di tutti) */
+const candidati=pid=>Object.entries(membri).flatMap(([m,x])=>Object.entries(x.proposte||{}).filter(([,p])=>p.tipo==='candidato'&&p.sond===pid).map(([id,p])=>({id,m,chi:x.nome,titolo:p.titolo,stato:p.stato})));
+const filmCand=c=>({id:c.id,titolo:c.titolo,stato:c.stato,anno:0,regia:'',dove:'',nota:'',area:DATA.countries[c.stato],cand:true});
+const opzFilm=(pid,paese)=>[...films.filter(f=>f.stato===paese),...candidati(pid).filter(c=>!byId[c.id]).map(filmCand)].sort((a,b)=>az(a.titolo,b.titolo));
+const sondaggi=()=>Object.entries(comune.sondaggi||{}).map(([id,p])=>{
+  if(p.tipo==='film'){const l=opzFilm(id,p.paese);return {id,...p,lista:l,opz:l.map(f=>f.id),nomi:Object.fromEntries(l.map(f=>[f.id,f.titolo]))}}
+  return {id,...p,opz:Object.values(p.opzioni||{}).filter(s=>s in DATA.countries).sort(az),nomi:{}};
+}).sort((a,b)=>b.creato-a.creato);
+const nomeOpz=(p,s)=>p.nomi[s]??s;
 const schede=pid=>Object.values(membri).map(m=>[m.nome,m.schede?.[pid]]).filter(x=>x[1]);
 const COL={'Europa':'#1f4e8c','Asia':'#a3241c','Africa':'#b36b00','Americhe':'#1d6b4a','Oceania':'#0f7490'};
 const col=f=>COL[f.area]||'#5b3a78';
 
-let prefill=null, view=hm&&hm[2]?['sondaggi']:['home'], filt={area:'',stato:'',q:'',ord:'titolo'}, mapWho='noi', armed='', msg='', vb=null, sel='', bozza={titolo:'',paesi:[]}, prog='', suggeriti=null;
+let prefill=null, view=hm&&hm[2]?['sondaggi']:['home'], filt={area:'',stato:'',q:'',ord:'titolo'}, mapWho='noi', armed='', msg='', vb=null, sel='', bozza={titolo:'',paesi:[]}, prog='', suggeriti=null, esito={p:'',t:''};
 const dirty={};
 function go(...v){if(v[0]!=='modifica')prefill=null;view=v;armed='';msg='';sel=v[0]==='mappa'?sel:'';for(const k in dirty)delete dirty[k];$('#over').classList.remove('show');render();scrollTo(0,0)}
 const head=t=>`<div class="top"><button data-go="home" title="Torna al menù principale">‹ Menù</button><h2>${t}</h2></div>`;
@@ -278,16 +286,20 @@ async function tmdb(path,q={}){
   const r=await fetch(u,{headers:h});if(!r.ok)throw r.status;return r.json();
 }
 const piattaforme=d=>{const it=d['watch/providers']?.results?.IT||{}, nomi=(...k)=>[...new Set(k.flatMap(x=>(it[x]||[]).map(p=>p.provider_name)))].slice(0,6);return {a:nomi('flatrate','free','ads'),n:nomi('rent','buy')}};
+const regioni=new Intl.DisplayNames(['it'],{type:'region'});
+const nazioniT=d=>(d.production_countries||[]).map(c=>regioni.of(c.iso_3166_1));
 async function cerca(f,muto){
   try{
     const l=(await tmdb('search/movie',{query:f.titolo,language:'it-IT'})).results||[];
     /* senza un anno compatibile meglio nessun risultato che il film sbagliato */
     const m=l.find(x=>!f.anno||Math.abs(+String(x.release_date).slice(0,4)-f.anno)<=1);
     if(!m){schedeFilm[f.id]={no:1,t:f.titolo}}else{
-      const d=await tmdb('movie/'+(+m.id),{language:'it-IT',append_to_response:'credits,watch/providers'});
+      const dett=x=>tmdb('movie/'+(+x.id),{language:'it-IT',append_to_response:'credits,watch/providers'}), daLi=y=>nazioniT(y).some(n=>slug(n)===slug(f.stato));
+      let d=await dett(m);
+      if(f.cand&&!daLi(d))for(const x of l.filter(x=>x!==m).slice(0,4)){const y=await dett(x);if(daLi(y)){d=y;break}}
       let trama=d.overview||'', en=false;
-      if(!trama){trama=(await tmdb('movie/'+(+m.id),{language:'en-US'})).overview||'';en=!!trama}
-      schedeFilm[f.id]={t:f.titolo,it:piattaforme(d),ts:Date.now(),tmdb:+m.id,imdb:/^tt\d+$/.test(d.imdb_id)?d.imdb_id:'',trama,en,durata:+d.runtime||0,generi:(d.genres||[]).map(g=>g.name).join(', '),
+      if(!trama){trama=(await tmdb('movie/'+(+d.id||+m.id),{language:'en-US'})).overview||'';en=!!trama}
+      schedeFilm[f.id]={t:f.titolo,it:piattaforme(d),ts:Date.now(),tmdb:+d.id||+m.id,anno:+String(d.release_date||'').slice(0,4)||0,trovato:d.title||'',paesi:nazioniT(d).join(', '),imdb:/^tt\d+$/.test(d.imdb_id)?d.imdb_id:'',trama,en,durata:+d.runtime||0,generi:(d.genres||[]).map(g=>g.name).join(', '),
         cast:(d.credits?.cast||[]).slice(0,6).map(c=>c.name).join(', '),regia:(d.credits?.crew||[]).filter(c=>c.job==='Director').map(c=>c.name).join(', '),poster:/^\/[\w-]+\.(jpg|png)$/.test(d.poster_path)?d.poster_path:''};
     }
     save('porcomondo.tmdb.v1',schedeFilm);
@@ -321,6 +333,7 @@ function info(f){
   const voto=votoImdb(d?.imdb);
   return `<div class="info">${d?.poster?`<img src="https://image.tmdb.org/t/p/w185${d.poster}" alt="Locandina">`:''}<div>
   ${voto?`<p><span class="tag" title="Voto medio degli utenti di IMDb">★ IMDb ${voto}/10</span></p>`:''}
+  ${f.cand&&d?.trovato?`<p class="meta">Trovato su TMDB: ${esc(d.trovato)}${d.anno?' ('+d.anno+')':''}${d.paesi?' · '+esc(d.paesi):''}</p>`:''}
   <p><b>Regia:</b> ${esc(f.regia||d?.regia||'non indicata')}</p>${cast?`<p><b>Cast:</b> ${esc(cast)}</p>`:''}
   <p class="meta">${esc([f.stato,f.anno||'',d?.durata?d.durata+' min':'',d?.generi].filter(Boolean).join(' · '))}</p>
   <p>${trama?esc(trama)+(!f.trama&&d?.en?' <i>(trama disponibile solo in inglese)</i>':''):esc(stato)}</p>
@@ -412,6 +425,16 @@ function evento(e,passato){
   ${capo&&!passato?`<p><label>${locandine[e.id]?'Cambia':'Carica'} la locandina del film<input type="file" accept="image/*" data-loc="${e.id}" title="Facoltativa"></label>${locandine[e.id]?`<button data-act="senzaloc" data-id="${e.id}" title="Togli l'immagine caricata">Togli locandina</button>`:''}</p>`:''}
   ${capo?`<p><button data-act="leva" data-id="${e.id}" title="Solo organizzatore">${armed===e.id?'Tocca di nuovo per togliere':'Togli dal calendario'}</button></p>`:''}</div>`;
 }
+/* schede dei candidati e campo per proporne un altro: la nazione è bloccata */
+function sezioneFilm(p,vinta){
+  const prop=Object.fromEntries(candidati(p.id).map(c=>[c.id,c]));
+  const nuovo=p.aperto?`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><h3>Proponi un film</h3><label>Titolo del film<input id="cand-${p.id}" maxlength="120" title="Scrivi solo il titolo"></label>
+    <label>Nazione<input value="${esc(p.paese)}" disabled title="La nazione è quella scelta dal sondaggio"></label>
+    <p><button data-act="candida" data-p="${p.id}" title="Aggiungi il film al sondaggio e cerca la scheda">OK</button> <span>${esc(esito.p===p.id?esito.t:'')}</span></p></div>`:'';
+  return `<h3>Film candidati</h3>${p.lista.map(f=>{
+    const k=p.id+'|'+f.id, c=prop[f.id], open=tendine[k]??!!(capo&&vinta(f.id));
+    return `<details data-k="${esc(k)}" ${open?'open':''}><summary title="Mostra o nascondi la scheda">${f.facile?'⭐ ':''}${esc(f.titolo)}${c?' · proposto da '+esc(c.chi):''}</summary>${info(f)}<p class="row">${vinta(f.id)&&capo?`<button data-act="programma" data-id="${f.id}" title="Metti in calendario questo film">Programma</button>`:''}${c&&p.aperto&&(capo||c.m===me.id)?`<button data-act="cancprop" data-m="${c.m}" data-id="${f.id}" title="Togli il film dal sondaggio">${armed===f.id?'Tocca di nuovo per togliere':'Togli la proposta'}</button>`:''}</p></details>`}).join('')||'<p>Nessun film in lista per questo paese: proponine uno.</p>'}${fonte()}${nuovo}`;
+}
 
 const V={
 home(){
@@ -419,11 +442,11 @@ home(){
   const aperti=sondaggi().filter(s=>s.aperto), daVotare=aperti.filter(s=>!io().schede?.[s.id]).length;
   return `${LOGO}
   <p style="text-align:center">Ciao <b>${esc(me.nome)}</b> · il cineforum ha toccato <b>${k}</b> paesi su ${ufficiali.length}</p>
-  ${aperti.map(s=>{const mio=io().schede?.[s.id];return `<div class="gara" data-go="sondaggi" role="button" tabindex="0" title="Vai al sondaggio"><small>SONDAGGIO IN CORSO</small><h2>${esc(s.titolo)}</h2><div class="sfidanti">${s.opz.map(o=>`<span>${bandiera(o)}<b>${esc(o)}</b></span>`).join('')}</div><em>${mio?'Hai votato '+esc(mio)+' ✓':'Vota adesso ›'}</em></div>`}).join('')}
+  ${aperti.map(s=>{const mio=io().schede?.[s.id];return `<div class="gara" data-go="sondaggi" role="button" tabindex="0" title="Vai al sondaggio"><small>SONDAGGIO IN CORSO</small><h2>${esc(s.titolo)}</h2><div class="sfidanti">${s.opz.map(o=>`<span>${bandiera(o)}<b>${esc(nomeOpz(s,o))}</b></span>`).join('')}</div><em>${mio?'Hai votato '+esc(nomeOpz(s,mio))+' ✓':'Vota adesso ›'}</em></div>`}).join('')}
   ${p?locandina(p):''}
   ${boxInstalla()}
   <button class="big" data-go="calendario" title="Prossimi appuntamenti e film visti insieme">Calendario<small>${futuri().length} in programma · ${passati().length} visti insieme</small></button>
-  <button class="big" data-go="sondaggi" title="Vota le nazioni proposte">Sondaggi<small>${daVotare?'Manca il tuo voto!':aperti.length?'Hai votato':'Nessun sondaggio aperto'}</small></button>
+  <button class="big" data-go="sondaggi" title="Vota le nazioni e i film">Sondaggi<small>${daVotare?'Manca il tuo voto!':aperti.length?'Hai votato':'Nessun sondaggio aperto'}</small></button>
   <button class="big" data-go="proposte" title="Proponi un film o un'idea">Proposte<small>Film fuori lista e idee</small></button>
   <button class="big" data-go="videoteca" title="Lo scaffale di tutti i film">La videoteca<small>${films.length} DVD sugli scaffali</small></button>
   <button class="big" data-go="mappa" title="Mappa dei paesi visti">Il giro del mondo<small>La mappa dei paesi completati</small></button>
@@ -464,7 +487,7 @@ modifica([id]){
   ${!id&&via.length?`<div class="card"><h3>Film eliminati</h3>${via.map(x=>`<p>${esc(x.titolo)} <button data-act="ripristina" data-id="${x.id}" title="Rimettilo nella lista">Ripristina</button></p>`).join('')}</div>`:''}`;
 },
 proposte(){
-  const l=Object.entries(membri).flatMap(([m,x])=>Object.entries(x.proposte||{}).map(([id,p])=>({...p,id,m,chi:x.nome}))).sort((a,b)=>b.ts-a.ts);
+  const l=Object.entries(membri).flatMap(([m,x])=>Object.entries(x.proposte||{}).filter(([,p])=>p.tipo!=='candidato').map(([id,p])=>({...p,id,m,chi:x.nome}))).sort((a,b)=>b.ts-a.ts);
   return head('Proposte')+`<div class="card"><label>Che cosa proponi?<select id="p-tipo" title="Un film o un'idea"><option value="film">Un film che non è in lista</option><option value="idea">Un'idea in generale</option></select></label>
   <label>Titolo del film o dell'idea<input id="p-titolo" maxlength="120" title="Titolo"></label><label>Nazione (se è un film)<select id="p-stato" title="Facoltativa">${opzNazioni('','Non so / non serve')}</select></label>
   <label>Due parole in più<textarea id="p-testo" maxlength="600" title="Facoltativo"></textarea></label><button data-act="proponi" title="La vedranno tutti">Invia</button> <span>${esc(msg)}</span></div>`+
@@ -484,15 +507,13 @@ sondaggi(){
   <p><button data-act="pubblica" title="Apri il sondaggio a tutti">Apri il sondaggio</button> <span>${esc(msg)}</span></p></div>`:'';
   const su=!l.some(p=>p.aperto);
   return head('Sondaggi')+(su?nuovo:'')+(l.map(p=>{
-    const sc=schede(p.id), n=s=>sc.filter(x=>x[1]===s), max=Math.max(0,...p.opz.map(s=>n(s).length));
+    const sc=schede(p.id).filter(x=>p.opz.includes(x[1])), n=s=>sc.filter(x=>x[1]===s), max=Math.max(0,...p.opz.map(s=>n(s).length));
     const vinta=s=>!p.aperto&&max&&n(s).length===max;
     return `<div class="card"><span class="tag">${p.aperto?'Aperto':'Chiuso'}</span><h3>${esc(p.titolo)}</h3><div class="scelte${p.opz.length===2?' duello':''}">${p.opz.map(s=>{
       const v=n(s), mio=io().schede?.[p.id]===s, tag=p.aperto?'button':'div';
-      return `<${tag} class="scelta${mio&&p.aperto?' on':''}${vinta(s)?' win':''}" ${p.aperto?`data-act="vota" data-p="${p.id}" data-n="${esc(s)}" title="Vota ${esc(s)}: un voto a testa, puoi cambiarlo"`:`title="${esc(s)}: risultato finale"`}>${bandiera(s)}<b>${vinta(s)?'🏆 ':mio&&p.aperto?'✓ ':''}${esc(s)}</b><span>${v.length} ${v.length===1?'voto':'voti'}</span><span class="bar"><i style="display:block;width:${sc.length?v.length/sc.length*100:0}%"></i></span>${capo?`<small title="Lo vedi solo tu">${esc(v.map(x=>x[0]).join(', '))}</small>`:''}</${tag}>`}).join('')}</div>
+      return `<${tag} class="scelta${mio&&p.aperto?' on':''}${vinta(s)?' win':''}" ${p.aperto?`data-act="vota" data-p="${p.id}" data-n="${esc(s)}" title="Vota ${esc(nomeOpz(p,s))}: un voto a testa, puoi cambiarlo"`:`title="${esc(nomeOpz(p,s))}: risultato finale"`}>${bandiera(s)}<b>${vinta(s)?'🏆 ':mio&&p.aperto?'✓ ':''}${esc(nomeOpz(p,s))}</b><span>${v.length} ${v.length===1?'voto':'voti'}</span><span class="bar"><i style="display:block;width:${sc.length?v.length/sc.length*100:0}%"></i></span>${capo?`<small title="Lo vedi solo tu">${esc(v.map(x=>x[0]).join(', '))}</small>`:''}</${tag}>`}).join('')}</div>
       ${p.aperto?`<p class="row" style="justify-content:center"><button data-act="condividi" data-p="${p.id}" title="Manda il sondaggio agli altri">📣 Condividi sondaggio</button><a class="wa" href="https://wa.me/?text=${encodeURIComponent(invitoSond(p).testo+' '+invitoSond(p).link)}" target="_blank" rel="noopener" title="Apri WhatsApp con il messaggio pronto">Invia su WhatsApp</a><span id="sh-${p.id}" style="flex-basis:100%;text-align:center"></span></p>`:''}
-      <h3>Film candidati</h3>${p.opz.map(s=>{
-      const l=films.filter(f=>f.stato===s), k=p.id+'|'+s, open=tendine[k]??!!(capo&&vinta(s));
-      return `<details data-k="${esc(k)}" ${open?'open':''}><summary title="Mostra o nascondi i film di ${esc(s)}">${bandiera(s)} ${esc(s)} · ${l.length} film${l.some(f=>f.facile)?' · ⭐ '+l.filter(f=>f.facile).length:''}</summary>${l.map(f=>`<div style="border-top:1px solid #1b1f3b44;padding-top:6px"><b data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${f.facile?'⭐ ':''}${esc(f.titolo)}</b>${vinta(s)&&capo?` <button data-act="programma" data-id="${f.id}" title="Metti in calendario questo film">Programma</button>`:''}${info(f)}</div>`).join('')}</details>`}).join('')}${fonte()}
+      ${p.tipo==='film'?sezioneFilm(p,vinta):!p.aperto&&capo?`<p class="row" style="justify-content:center">${p.opz.filter(s=>(!max||vinta(s))&&!l.some(x=>x.tipo==='film'&&x.aperto&&x.paese===s)).map(s=>`<button data-act="sondfilm" data-n="${esc(s)}" title="Apri il sondaggio sui film di ${esc(s)}">🎬 Sondaggio sui film: ${esc(s)}</button>`).join('')}</p>`:''}
       ${capo?`<div class="row">${p.aperto?`<button data-act="chiudi" data-p="${p.id}" title="Solo organizzatore">${armed==='c'+p.id?'Tocca di nuovo per chiudere':'Chiudi il sondaggio'}</button>`:''}<button data-act="elimina" data-p="${p.id}" title="Solo organizzatore">${armed==='e'+p.id?'Tocca di nuovo per eliminare':'Elimina'}</button></div>`:''}</div>`}).join('')||'<p>Nessun sondaggio per ora.</p>')+(su?'':nuovo);
 },
 suggerimenti(){
@@ -563,9 +584,9 @@ function annuncia(){
   const seen=load('porcomondo.annunci.v1',[]);
   const p=sondaggi().find(p=>!p.aperto&&!seen.includes(p.id)&&schede(p.id).length);
   if(!p)return;
-  const sc=schede(p.id),n=s=>sc.filter(x=>x[1]===s).length,max=Math.max(...p.opz.map(n)),top=p.opz.filter(s=>n(s)===max);
+  const sc=schede(p.id).filter(x=>p.opz.includes(x[1])),n=s=>sc.filter(x=>x[1]===s).length,max=Math.max(...p.opz.map(n)),top=p.opz.filter(s=>n(s)===max);
   save('porcomondo.annunci.v1',[...seen,p.id]);
-  party(top.length>1?'PAREGGIO':'HA VINTO',top.join(' e '),`${p.titolo} · ${max} ${max===1?'voto':'voti'}`);
+  party(top.length>1?'PAREGGIO':'HA VINTO',top.map(s=>nomeOpz(p,s)).join(' e '),`${p.titolo} · ${max} ${max===1?'voto':'voti'}`);
 }
 function pesca(){
   const done=paesi(insieme), pool=films.filter(f=>!done.has(f.stato)&&(!filt.sarea||f.area===filt.sarea));
@@ -637,7 +658,14 @@ const A={
   facile:d=>{const f=byId[d.id];shared({aggiunti:{[d.id]:{facile:!f.facile}}});if($('#over').classList.contains('show'))A.apri(d);else render()},
   chiudiover:()=>{delete $('#over').dataset.dvd;$('#over').classList.remove('show');if(view[0]==='videoteca')$('#res').innerHTML=scaffale()},
   ord:d=>{filt.ord=d.n;render()},
-  programma:d=>{prog=d.id;go('calendario')},
+  programma:d=>{
+    if(!byId[d.id]){
+      const c=Object.values(comune.sondaggi||{}).length&&sondaggi().flatMap(p=>p.lista||[]).find(f=>f.id===d.id), x=schedeFilm[d.id];
+      if(!c)return;
+      shared({aggiunti:{[d.id]:{titolo:c.titolo,stato:c.stato,anno:x?.anno||0,regia:x?.regia||''}}});rifai();
+    }
+    prog=d.id;go('calendario');
+  },
   aggiungi:()=>{
     const film=$('#efilm').value,data=$('#edata').value;
     if(!byId[film]||!data){msg='Scegli almeno film e data.';return render()}
@@ -661,6 +689,15 @@ const A={
     bozza={titolo:'',paesi:[]};for(const k in dirty)delete dirty[k];msg='';shared({sondaggi:{[nuovoId()]:p}});
   },
   vota:d=>mine({schede:{[d.p]:d.n}}),
+  sondfilm:d=>{shared({sondaggi:{[nuovoId()]:{tipo:'film',paese:d.n,titolo:'Quale film per '+d.n+'?',aperto:true,creato:Date.now()}}});render();scrollTo(0,0)},
+  candida:d=>{
+    const p=sondaggi().find(x=>x.id===d.p);if(!p||!p.aperto)return;
+    const titolo=$('#cand-'+p.id).value.trim(), dire=t=>{esito={p:p.id,t};render()};
+    if(!titolo)return dire('Scrivi il titolo.');
+    if(p.lista.some(f=>slug(f.titolo)===slug(titolo)))return dire('Questo film c\'è già.');
+    const id=nuovoId();delete dirty['cand-'+p.id];$('#cand-'+p.id).value='';tendine[p.id+'|'+id]=true;esito={p:p.id,t:'Aggiunto.'};
+    mine({proposte:{[id]:{tipo:'candidato',titolo,stato:p.paese,sond:p.id,ts:Date.now()}}});render();
+  },
   chiudi:d=>{if(armed!=='c'+d.p){armed='c'+d.p;return render()}armed='';shared({sondaggi:{[d.p]:{aperto:false}}});annuncia()},
   elimina:d=>{if(armed!=='e'+d.p){armed='e'+d.p;return render()}armed='';shared({sondaggi:{[d.p]:null}})},
   pesca:()=>{pesca();render()},

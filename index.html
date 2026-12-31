@@ -181,10 +181,25 @@ function allinea(){
   const id=trovaMembro(me.id), n=id&&membri[id].nome;
   if(n&&(id!==me.id||n!==me.nome)){me={id,nome:n};save('porcomondo.me.v1',me)}
 }
+/* PIN personale: un deterrente tra amici. Sta nel profilo, così l'organizzatore può ricordarlo a chi lo perde.
+   Il telefono che l'ha già inserito non lo richiede più. */
+const pinDi=id=>membri[id]?.schede?._pin, pinNoti=load('porcomondo.pin.v1',{});
+const ricordaPin=(id,p)=>{pinNoti[id]=p;save('porcomondo.pin.v1',pinNoti)};
+const campoPin=(id,etichetta)=>`<label>${etichetta}<input id="${id}" type="password" inputmode="numeric" maxlength="4" autocomplete="off" title="4 cifre"></label>`;
+function blocco(){
+  if(online?!pronti:ONLINE_HOST)return online?`${LOGO}<div class="card"><p>Un attimo, controllo il tuo profilo…</p><button data-act="esci" title="Torna all'ingresso">‹ Indietro</button></div>`:'';
+  const p=pinDi(me.id);
+  if(p&&(pinNoti[me.id]===p||capo))return '';
+  return `${LOGO}<div class="card"><h3>Ciao ${esc(me.nome)}</h3>${p?
+    `<p>Scrivi il tuo PIN. Se non lo ricordi, chiedilo all'organizzatore.</p>${campoPin('pin','Il tuo PIN')}<p class="row"><button data-act="sblocca" title="Entra col tuo PIN">Entra</button>`:
+    `<p>Scegli un PIN di 4 cifre: serve perché nessuno voti al posto tuo.</p><p class="meta">Non usare quello del bancomat o del telefono: l'organizzatore può leggerlo per ricordartelo.</p>${campoPin('pin','Nuovo PIN')}${campoPin('pin2','Ripeti il PIN')}<p class="row"><button data-act="creapin" title="Salva il PIN">Salva il PIN</button>`
+  }<button data-act="esci" title="Torna all'ingresso per scrivere un altro nome">‹ Non sono io</button></p><span>${esc(pinMsg)}</span></div>`;
+}
+const leggiPin=id=>{const e=document.getElementById(id), v=e.value.trim();delete dirty[id];e.value='';return v};
 const nomePreso=(n,mio)=>Object.entries(membri).some(([k,m])=>k!==mio&&(k===slug(n)||slug(m.nome||'')===slug(n)));
 
 async function connect(){
-  unsub.forEach(f=>f());unsub=[];online=false;capo=false;
+  unsub.forEach(f=>f());unsub=[];online=false;capo=false;pronti=false;
   const l=load('porcomondo.local.v1',{membri:{},comune:{}});membri=l.membri;comune=l.comune;locandine=l.locandine||{};
   if(!ONLINE_HOST){capo=true;warn('Anteprima di prova: i dati restano qui e hai i comandi da organizzatore.');return render()}
   if(!code){warn('Per entrare scrivi il tuo nome e la parola d\'ordine.');return render()}
@@ -196,7 +211,7 @@ async function connect(){
     if(!auth.currentUser)await au.signInAnonymously(auth);
     fs=f;db=f.getFirestore(fb);membri={};comune={};locandine={};online=true;warn('');
     const fail=()=>warn('Il database ha rifiutato l\'accesso: vanno pubblicate le regole in Firebase.');
-    unsub.push(f.onSnapshot(f.collection(db,'cineforum',code,'membri'),s=>{membri={};s.forEach(d=>membri[d.id]=d.data());allinea();render()},fail));
+    unsub.push(f.onSnapshot(f.collection(db,'cineforum',code,'membri'),s=>{membri={};s.forEach(d=>membri[d.id]=d.data());pronti=true;allinea();render()},fail));
     unsub.push(f.onSnapshot(f.collection(db,'cineforum',code,'locandine'),s=>{locandine={};s.forEach(d=>locandine[d.id]=d.data());render()},fail));
     unsub.push(f.onSnapshot(f.doc(db,'cineforum',code,'comune','stato'),s=>{comune=s.data()||{};render()},fail));
     if(!auth.currentUser.isAnonymous)f.getDoc(f.doc(db,'cineforum',code,'admin','check')).then(()=>{capo=true;render()}).catch(()=>{msg='Questo account Google non è quello dell\'organizzatore.';render()});
@@ -250,7 +265,7 @@ const inAttesa=()=>tutteProposte().filter(p=>p.tipo!=='candidato'&&!filmAccettat
 const ARTICOLI={"": "Andorra|Antigua e Barbuda|Barbados|Capo Verde|Cipro|Città del Vaticano|Cuba|Dominica|El Salvador|Gibuti|Grenada|Haiti|Hong Kong|Israele|Kiribati|Malta|Mauritius|Monaco|Nauru|Palau|Saint Kitts e Nevis|Saint Lucia|Saint Vincent e Grenadine|San Marino|São Tomé e Príncipe|Singapore|Taiwan|Timor Est|Trinidad e Tobago|Tuvalu|Vanuatu", "il ": "Bahrein|Bangladesh|Belgio|Belize|Benin|Bhutan|Botswana|Brasile|Brunei|Burkina Faso|Burundi|Camerun|Canada|Ciad|Cile|Costa Rica|Gabon|Gambia|Ghana|Giappone|Guatemala|Kazakistan|Kenya|Kirghizistan|Kosovo|Kuwait|Laos|Lesotho|Libano|Liechtenstein|Lussemburgo|Madagascar|Malawi|Mali|Marocco|Messico|Montenegro|Mozambico|Myanmar|Nepal|Nicaragua|Niger|Pakistan|Panama|Paraguay|Perù|Portogallo|Qatar|Regno Unito|Ruanda|Senegal|Sudafrica|Sudan|Sudan del Sud|Suriname|Tagikistan|Togo|Turkmenistan|Venezuela|Vietnam", "lo ": "Sri Lanka|Yemen|Zambia|Zimbabwe", "l'": "Afghanistan|Albania|Algeria|Angola|Arabia Saudita|Argentina|Armenia|Australia|Austria|Azerbaigian|Ecuador|Egitto|Eritrea|Estonia|Eswatini|Etiopia|India|Indonesia|Iran|Iraq|Irlanda|Islanda|Italia|Oman|Ucraina|Uganda|Ungheria|Uruguay|Uzbekistan", "gli ": "Emirati Arabi Uniti|Stati Uniti", "i ": "Paesi Bassi", "le ": "Bahamas|Comore|Figi|Filippine|Isole Marshall|Isole Salomone|Maldive|Samoa|Seychelles|Tonga"};
 const conArticolo=n=>{const a=Object.keys(ARTICOLI).find(k=>ARTICOLI[k].split('|').includes(n));return (a??'la ')+n};
 const titoloFilm=paese=>'Quale film per '+conArticolo(paese)+'?';
-let esitoNomi='', modev='';
+let esitoNomi='', modev='', pinMsg='', pronti=false;
 let spunte=new Set(), tagli={}, rinomina='';
 const TAGLIO={x:50,y:30,z:100};
 const stileTaglio=(d,t)=>`background-image:url('https://image.tmdb.org/t/p/w500${esc(d.poster)}');background-size:${+t.z||100}% auto;background-position:${+t.x}% ${+t.y}%`;
@@ -640,20 +655,21 @@ stats(){
 },
 opz(){
   const link=location.origin+location.pathname+'#invito-'+code;
-  const utenti=capo?`<div class="card"><h3>Utenti</h3><p class="meta">Correggi un nome e tocca Salva: voti, commenti e film visti restano.</p>${Object.entries(membri).sort((a,b)=>az(a[1].nome||'',b[1].nome||'')).map(([id,m])=>`<div class="row" style="margin-bottom:8px"><input id="u-${id}" maxlength="30" value="${esc(m.nome||'')}" title="Nome di ${esc(m.nome||'')}" style="flex:1;min-width:0"><button data-act="rinominautente" data-id="${id}" title="Salva il nome corretto">Salva</button></div>`).join('')||'<p>Ancora nessun utente.</p>'}<span>${esc(esitoNomi)}</span></div>`:'';
-  return head('Opzioni')+form(true)+utenti+(capo?`<div class="card"><h3>Trame e locandine</h3><p>Con una chiave gratuita di TMDB l'app scarica trama in italiano, regia, cast e locandina. Si crea su themoviedb.org: Impostazioni, poi API.</p><input id="tkey" value="${esc(chiaveT())}" title="Chiave API di TMDB" autocomplete="off"><p><b>Voto IMDb (facoltativo).</b> Serve una chiave gratuita di OMDb: si chiede su omdbapi.com, sezione API Key, e va attivata dal link che arriva per email.</p><input id="okey" value="${esc(chiaveO())}" placeholder="Chiave OMDb" title="Chiave API di OMDb" autocomplete="off"><button data-act="chiave" title="Salva le chiavi per tutto il gruppo">Salva chiavi</button> <span>${esc(msg)}</span></div>`+(chiaveT()?`<div class="card"><h3>Film facili da trovare</h3><p>Controlla tutta la lista e mette la ⭐ ai film che risultano in streaming, a noleggio o in vendita in Italia. Ci vogliono alcuni minuti. I segni che hai messo o tolto a mano restano come sono.</p><button data-act="scan" title="Controlla la disponibilità in Italia">Controlla tutta la lista</button> <p id="scan">${esc(scan)}</p><p class="meta">Disponibilità: dati JustWatch tramite TMDB.</p></div>`:''):'')+(code&&ONLINE_HOST?`<div class="card"><h3>Invita</h3><p>Chi apre questo link deve solo scrivere il suo nome.</p><input id="inv" readonly value="${esc(link)}" title="Link d'invito"><button data-act="invito" title="Copia il link">Copia link</button></div>
+  const utenti=capo?`<div class="card"><h3>Utenti</h3><p class="meta">Correggi un nome e tocca Salva: voti, commenti e film visti restano.</p>${Object.entries(membri).sort((a,b)=>az(a[1].nome||'',b[1].nome||'')).map(([id,m])=>`<div class="row" style="margin-bottom:8px"><input id="u-${id}" maxlength="30" value="${esc(m.nome||'')}" title="Nome di ${esc(m.nome||'')}" style="flex:1;min-width:0"><button data-act="rinominautente" data-id="${id}" title="Salva il nome corretto">Salva</button><span style="flex-basis:100%">${pinDi(id)?`PIN: <b>${esc(pinDi(id))}</b> <button data-act="azzerapin" data-id="${id}" title="La persona ne sceglierà uno nuovo">Azzera PIN</button>`:'<span class="meta">PIN non ancora scelto</span>'}</span></div>`).join('')||'<p>Ancora nessun utente.</p>'}<span>${esc(esitoNomi)}</span></div>`:'';
+  const mioPin=`<div class="card"><h3>Il tuo PIN</h3>${campoPin('npin','Nuovo PIN di 4 cifre')}<button data-act="cambiapin" title="Sostituisce il PIN attuale">Cambia PIN</button> <span>${esc(pinMsg)}</span></div>`;
+  return head('Opzioni')+form(true)+mioPin+utenti+(capo?`<div class="card"><h3>Trame e locandine</h3><p>Con una chiave gratuita di TMDB l'app scarica trama in italiano, regia, cast e locandina. Si crea su themoviedb.org: Impostazioni, poi API.</p><input id="tkey" value="${esc(chiaveT())}" title="Chiave API di TMDB" autocomplete="off"><p><b>Voto IMDb (facoltativo).</b> Serve una chiave gratuita di OMDb: si chiede su omdbapi.com, sezione API Key, e va attivata dal link che arriva per email.</p><input id="okey" value="${esc(chiaveO())}" placeholder="Chiave OMDb" title="Chiave API di OMDb" autocomplete="off"><button data-act="chiave" title="Salva le chiavi per tutto il gruppo">Salva chiavi</button> <span>${esc(msg)}</span></div>`+(chiaveT()?`<div class="card"><h3>Film facili da trovare</h3><p>Controlla tutta la lista e mette la ⭐ ai film che risultano in streaming, a noleggio o in vendita in Italia. Ci vogliono alcuni minuti. I segni che hai messo o tolto a mano restano come sono.</p><button data-act="scan" title="Controlla la disponibilità in Italia">Controlla tutta la lista</button> <p id="scan">${esc(scan)}</p><p class="meta">Disponibilità: dati JustWatch tramite TMDB.</p></div>`:''):'')+(code&&ONLINE_HOST?`<div class="card"><h3>Invita</h3><p>Chi apre questo link deve solo scrivere il suo nome.</p><input id="inv" readonly value="${esc(link)}" title="Link d'invito"><button data-act="invito" title="Copia il link">Copia link</button></div>
   <div class="card"><h3>Organizzatore</h3>${capo?'<p>Hai i comandi per sondaggi e calendario.</p>':'<p>Riservato a chi gestisce il cineforum.</p><button data-act="google" title="Accedi con l\'account Google dell\'organizzatore">Accedi con Google</button>'} <span>${esc(msg)}</span></div>`:'');
 }};
 
 function form(back){
   return `<div class="card"><label>Il tuo nome<input id="nome" maxlength="30" value="${esc(me?.nome||'')}" title="Puoi correggerlo: i tuoi voti restano"></label>
   <label>Parola d'ordine del cineforum<input id="gcode" maxlength="40" value="${esc(code)}" placeholder="almeno 8 caratteri" title="Uguale per tutti: la sceglie l'organizzatore" autocapitalize="off"></label>
-  <p class="meta">È una sola, uguale per tutto il gruppo: serve a vedere lo stesso calendario, gli stessi sondaggi e gli stessi voti. Il nome invece è il tuo, e puoi correggerlo quando vuoi.</p><p class="meta"><b>Non devi salvare niente:</b> film visti, voti e commenti si salvano da soli col tuo nome. Su un altro telefono scrivi lo stesso nome e li ritrovi.</p><button data-act="entra" title="Salva ed entra">${back?'Salva':'Entra'}</button> <span>${esc(msg)}</span></div>`;
+  <p class="meta">È una sola, uguale per tutto il gruppo: serve a vedere lo stesso calendario, gli stessi sondaggi e gli stessi voti. Il nome invece è il tuo, e puoi correggerlo quando vuoi.</p><p class="meta"><b>Non devi salvare niente:</b> film visti, voti e commenti si salvano da soli col tuo nome. Su un altro telefono scrivi lo stesso nome e il tuo PIN e li ritrovi.</p><button data-act="entra" title="Salva ed entra">${back?'Salva':'Entra'}</button> <span>${esc(msg)}</span></div>`;
 }
 function render(){
   rifai();
   const y=scrollY;
-  app.innerHTML=me?V[view[0]](view.slice(1)):`${LOGO}${form(false)}`;
+  app.innerHTML=me?blocco()||V[view[0]](view.slice(1)):`${LOGO}${form(false)}`;
   /* rimette ciò che si sta scrivendo quando arrivano dati dagli altri */
   for(const id in dirty){const e=document.getElementById(id);if(e)e.value=dirty[id]}
   scrollTo(0,y);
@@ -844,6 +860,24 @@ const A={
     if(nomePreso(n,d.id)){esitoNomi='C\'è già un utente con questo nome.';return render()}
     delete dirty['u-'+d.id];esitoNomi='Nome aggiornato.';write(['membri',d.id],{nome:n});render();
   },
+  esci:()=>{me=null;pinMsg='';msg='';save('porcomondo.me.v1',null);view=['home'];render()},
+  sblocca:()=>{
+    const v=leggiPin('pin');
+    if(v!==pinDi(me.id)){pinMsg='PIN sbagliato.';return render()}
+    ricordaPin(me.id,v);pinMsg='';render();
+  },
+  creapin:()=>{
+    const a=leggiPin('pin'), b=leggiPin('pin2');
+    if(!/^\d{4}$/.test(a)){pinMsg='Servono 4 cifre.';return render()}
+    if(a!==b){pinMsg='I due PIN non coincidono.';return render()}
+    ricordaPin(me.id,a);pinMsg='';mine({schede:{_pin:a}});render();
+  },
+  cambiapin:()=>{
+    const a=leggiPin('npin');
+    if(!/^\d{4}$/.test(a)){pinMsg='Servono 4 cifre.';return render()}
+    ricordaPin(me.id,a);pinMsg='PIN cambiato.';mine({schede:{_pin:a}});render();
+  },
+  azzerapin:d=>{esitoNomi='PIN azzerato: lo sceglierà di nuovo alla prossima apertura.';write(['membri',d.id],{schede:{_pin:null}});render()},
   entra:()=>{
     const n=$('#nome').value.trim(), c=slug($('#gcode').value);
     if(!slug(n)){msg='Scrivi il tuo nome.';return render()}

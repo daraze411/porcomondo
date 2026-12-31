@@ -87,7 +87,8 @@ svg.map .sel{stroke:var(--r);stroke-width:3}
 .poster{border:4px solid var(--n);border-radius:14px;box-shadow:5px 5px 0 var(--n);overflow:hidden;text-align:center;background:var(--r);margin:12px 0;cursor:pointer}
 .poster svg{margin:8px auto 0!important;width:110px}
 .poster h2{font-size:clamp(34px,10vw,60px);line-height:1.15;margin:6px 12px;text-shadow:3px 3px 0 var(--n);overflow-wrap:anywhere}
-.poster .ora{display:inline-block;font:400 34px Anton,Impact,sans-serif;background:var(--c);color:var(--n);border:3px solid var(--n);border-radius:10px;padding:0 18px;margin:8px 0 14px}
+.poster .ora{display:inline-block;font:400 34px Anton,Impact,sans-serif;background:var(--c);color:var(--n);border:3px solid var(--n);border-radius:10px;padding:6px 18px;margin:10px 10px 14px;line-height:1.25;text-transform:uppercase}
+.poster .ora small{display:block;font-size:18px}
 .poster img{display:block;width:100%;max-height:70vh;object-fit:contain;background:var(--n)}
 .info{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
 .info img{width:74px;border-radius:6px;border:2px solid var(--n);flex:none}
@@ -383,7 +384,8 @@ function info(f){
 const fonte=()=>chiaveT()?'<p class="meta">Schede e immagini da TMDB. Questo prodotto usa l\'API di TMDB ma non è approvato né certificato da TMDB.'+(chiaveO()?' Voti IMDb tramite OMDb.':'')+'</p>':'';
 function locandina(e){
   const img=locandine[e.id]?.img, buona=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img||''), d=dati(e.f);
-  const src=buona?img:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster:'', ora=e.ora?`<div class="ora">ORE ${esc(e.ora)}</div>`:'';
+  const src=buona?img:d?.poster?'https://image.tmdb.org/t/p/w500'+d.poster:'', giorno=quando(e).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}),
+    ora=`<div class="ora">${scadenza(e)?'<small>Da vedere entro</small>':''}${esc(giorno)}${e.ora?'<br>ore '+esc(e.ora):''}</div>`;
   return `<div class="poster" data-go="calendario" role="button" tabindex="0" title="Apri il calendario">${src?`<img src="${src}" alt="Locandina di ${esc(e.f.titolo)}">${ora}`:`<div class="film-strip"></div>${PIG}<div style="letter-spacing:6px;font-weight:700">PORCO MONDO PRESENTA</div><h2>${esc(e.f.titolo)}</h2><div>${esc(e.f.stato)} · ${e.f.anno}</div>${ora}<div class="film-strip"></div>`}</div>
   <div class="card"><b>${esc(dataIt(e).replace(/, ore .*/,''))}</b>${e.luogo?' · '+esc(e.luogo):''}${promemoria(e)}<button data-go="film" data-id="${e.film}" title="Trama, regia e cast">Trama e cast</button><button data-act="manifesto" data-id="${e.id}" title="Immagine da mandare su WhatsApp">Crea il manifesto</button></div>`;
 }

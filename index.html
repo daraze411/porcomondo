@@ -74,6 +74,8 @@ div.stelline{display:flex;align-items:center;margin:8px 0;flex-wrap:wrap}
 .sfidanti .ritaglio{width:130px}
 .ritaglio.trascina{margin:0 auto 8px;touch-action:none;cursor:grab}
 input[type=range]{width:100%}
+.testa{display:flex;gap:12px;align-items:flex-start;margin-top:8px}.testa>div{flex:1;min-width:0}.testa h3{margin-top:0}
+img.mini{width:92px;flex:none;border:2px solid var(--n);border-radius:8px;cursor:pointer}
 svg.map .sel{stroke:var(--r);stroke-width:3}
 .shelf{display:flex;flex-wrap:wrap;gap:22px 3px;align-items:flex-end;background:#3a2316;border:6px solid #8a5a32;border-radius:8px;padding:12px 10px 16px}
 .shelf .dvd{width:36px;height:196px;padding:6px 0;border:0;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:inset 3px 0 0 #ffffff55,inset -3px 0 0 #00000055,0 8px 0 #8a5a32;color:var(--c);overflow:visible}
@@ -486,10 +488,16 @@ function modulo(e){
   <label>Luogo<input id="ml-${k}" maxlength="80" value="${esc(e.luogo||'')}" title="Facoltativo"></label>
   <p class="row"><button data-act="salvaev" data-id="${k}" title="Vale per tutti">Salva le modifiche</button><button data-act="modev" data-id="" title="Lascia com'era">Annulla</button></p><span>${esc(msg)}</span></div>`;
 }
+/* la locandina in piccolo: quella caricata dall'organizzatore, altrimenti quella di TMDB */
+function miniatura(e){
+  const img=locandine[e.id]?.img, d=dati(e.f);
+  const src=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img||'')?img:d?.poster?'https://image.tmdb.org/t/p/w185'+d.poster:'';
+  return src?`<img class="mini" src="${src}" alt="Locandina di ${esc(e.f.titolo)}" data-go="film" data-id="${e.film}" title="Apri la scheda del film">`:'';
+}
 function evento(e,passato){
   const f=e.f, m=media(f.id);
   return `<div class="card"><span class="tag">${esc(dataIt(e))}</span>${e.luogo?`<span class="tag">${esc(e.luogo)}</span>`:''}
-  <h3><span data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</span> (${f.anno})</h3><div>${esc(f.stato)} · ${esc(f.regia)}${m?` · media ★ ${stelle(m.m)} (${m.n})`:''}</div>
+  <div class="testa">${miniatura(e)}<div><h3><span data-go="film" data-id="${f.id}" role="button" tabindex="0" title="Apri la scheda" style="cursor:pointer;text-decoration:underline">${esc(f.titolo)}</span>${f.anno?' ('+f.anno+')':''}</h3><div>${esc([f.stato,f.regia].filter(Boolean).join(' · '))}${m?` · media ★ ${stelle(m.m)} (${m.n})`:''}</div></div></div>
   ${passato?'':promemoria(e)}
   <p><button data-act="manifesto" data-id="${e.id}" title="${passato?'Il ricordo della serata':'Immagine da mandare su WhatsApp'}">${passato?'Manifesto ricordo':'Crea il manifesto'}</button></p>
   ${passato?`<p><button data-go="visti" data-id="${f.id}" title="Stelline e commenti">★ Vota e commenta</button></p>`:''}
@@ -668,6 +676,8 @@ function form(back){
 }
 function render(){
   rifai();
+  /* i film aggiunti a mano non hanno anno e regia: si prendono dalla scheda */
+  for(const f of films)if(!f.anno||!f.regia){const d=dati(f);if(d){f.anno=f.anno||d.anno;f.regia=f.regia||d.regia}}
   const y=scrollY;
   app.innerHTML=me?blocco()||V[view[0]](view.slice(1)):`${LOGO}${form(false)}`;
   /* rimette ciò che si sta scrivendo quando arrivano dati dagli altri */
